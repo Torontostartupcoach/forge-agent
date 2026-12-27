@@ -1,0 +1,18 @@
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!scripts/
+!scripts/install-opencode.sh
+!LICENSE
+!Dockerfile
+# Runtime state, git history and local credentials never enter the image context.
+**/.env
+**/.env.*
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/operator.token

@@ -61,11 +61,12 @@ func gitText(ctx context.Context, repo string, args ...string) (string, error) {
 	return strings.TrimSpace(string(output)), err
 }
 
-func restoreCheckpoint(ctx context.Context, store *queue.Store, repo string, job queue.Job) error {
+func restoreCheckpoint(ctx context.Context, store queue.WorkerStore, repo string, lease queue.Lease) error {
+	job := lease.Job
 	if !job.Plan.RequiresVerification() {
 		return nil
 	}
-	pack, err := store.CheckpointPack(ctx, job)
+	pack, err := store.WorkerCheckpoint(ctx, lease)
 	if err != nil {
 		return err
 	}

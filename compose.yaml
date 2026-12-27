@@ -1,0 +1,101 @@
+name: forge-agent
+
+x-common: &common
+  init: true
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  stop_grace_period: 25s
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+x-worker: &worker
+  <<: *common
+  image: ${FORGE_WORKER_IMAGE:-forge-worker:local}
+  depends_on:
+    controller:
+      condition: service_healthy
+      restart: true
+  cpus: ${FORGE_WORKER_CPUS:-2.0}
+  mem_limit: ${FORGE_WORKER_MEMORY:-1536m}
+  tmpfs:
+    - /work:size=${FORGE_WORKSPACE_BYTES:-1073741824},uid=10001,gid=10001,mode=0700
+    - /tmp:size=67108864,uid=10001,gid=10001,mode=0700
+  healthcheck:
+    test: [CMD, forge, worker-health]
+    interval: 5s
+    timeout: 4s
+    retries: 6
+    start_period: 30s
+
+services:
+  controller:
+    <<: *common
+    image: ${FORGE_CONTROLLER_IMAGE:-forge-controller:local}
+    build:
+      context: .
+      target: controller
+    cpus: 1.0
+    mem_limit: 512m
+    environment:
+      FORGE_WORKER_COUNT: '2'
+      FORGE_LANE_1_SOCKET: /run/forge/lane1/worker.sock
+      FORGE_LANE_2_SOCKET: /run/forge/lane2/worker.sock
+      FORGE_LANE_1_MODEL: ${FORGE_LANE_1_MODEL-opencode/deepseek-v4.1-flash-free}
+      FORGE_LANE_2_MODEL: ${FORGE_LANE_2_MODEL-opencode/deepseek-v4.1-flash-free}
+    volumes:
+      - controller-data:/data
+      - approved-sources:/sources
+      - lane1-socket:/run/forge/lane1
+      - lane2-socket:/run/forge/lane2
+    tmpfs:
+      - /tmp:size=67108864,uid=10001,gid=10001,mode=0700
+    ports:
+      - '127.0.0.1:${FORGE_PORT:-8090}:8090'
+    networks: [controller-net]
+    healthcheck:
+      test: [CMD, forge, health]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+      start_period: 15s
+  worker-1:
+    <<: *worker
+    build:
+      context: .
+      target: worker
+    environment:
+      FORGE_WORKER_COUNT: '1'
+      FORGE_WORKER_SOCKET: /run/forge/lane/worker.sock
+      FORGE_MODEL: ${FORGE_LANE_1_MODEL-opencode/deepseek-v4.1-flash-free}
+      FORGE_FREE_MAX_STEPS: ${FORGE_FREE_MAX_STEPS:-4}
+    volumes:
+      - approved-sources:/sources:ro
+      - lane1-socket:/run/forge/lane:ro
+    networks: [worker1-net]
+  worker-2:
+    <<: *worker
+    environment:
+      FORGE_WORKER_COUNT: '1'
+      FORGE_WORKER_SOCKET: /run/forge/lane/worker.sock
+      FORGE_MODEL: ${FORGE_LANE_2_MODEL-opencode/deepseek-v4.1-flash-free}
+      FORGE_FREE_MAX_STEPS: ${FORGE_FREE_MAX_STEPS:-4}
+    volumes:
+      - approved-sources:/sources:ro
+      - lane2-socket:/run/forge/lane:ro
+    networks: [worker2-net]
+
+volumes:
+  controller-data:
+  approved-sources:
+  lane1-socket:
+  lane2-socket:
+networks:
+  controller-net:
+  worker1-net:
+  worker2-net:

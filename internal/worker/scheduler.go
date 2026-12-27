@@ -17,7 +17,7 @@ const leaseTTL = 6 * time.Second
 const pollInterval = 200 * time.Millisecond
 
 type Scheduler struct {
-	Store     *queue.Store
+	Store     queue.WorkerStore
 	DataDir   string
 	Lanes     int
 	LiveModel string
@@ -164,7 +164,7 @@ func (s *Scheduler) execute(parent context.Context, lease queue.Lease) error {
 	backoff := time.Duration(0)
 	repo, err := checkout(ctx, s.DataDir, lease)
 	if err == nil {
-		err = restoreCheckpoint(ctx, s.Store, repo, lease.Job)
+		err = restoreCheckpoint(ctx, s.Store, repo, lease)
 		if err != nil {
 			classification = "invalid_checkpoint"
 		}
@@ -202,7 +202,7 @@ func (s *Scheduler) execute(parent context.Context, lease queue.Lease) error {
 	if err != nil {
 		return err
 	}
-	job, err := s.Store.Job(finishCtx, lease.Job.ID)
+	job, err := s.Store.WorkerJob(finishCtx, lease)
 	if err == nil {
 		emit("", "job_state", job.State)
 	}
@@ -228,7 +228,7 @@ func (s *Scheduler) runTasks(ctx context.Context, lease queue.Lease, repo string
 			}
 		}
 		if ordinal > 1 {
-			logs, err := s.Store.Logs(ctx, job.ID)
+			logs, err := s.Store.WorkerLogs(ctx, lease)
 			if err != nil {
 				return "blocked", "invalid_repair_evidence"
 			}

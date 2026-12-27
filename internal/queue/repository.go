@@ -102,6 +102,9 @@ func canonicalRepository(ctx context.Context, request RegisterRequest) (Register
 	if err != nil {
 		return request, "", invalid("repository path does not exist")
 	}
+	if err := approvedSourcePath(path); err != nil {
+		return request, "", err
+	}
 	root, err := git(ctx, path, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return request, "", err
@@ -117,6 +120,9 @@ func canonicalRepository(ctx context.Context, request RegisterRequest) (Register
 	common, err = filepath.EvalSymlinks(common)
 	if err != nil {
 		return request, "", invalid("Git common directory is invalid")
+	}
+	if err := approvedSourcePath(common); err != nil {
+		return request, "", err
 	}
 	request.Source = root
 	identity := "local:" + common
@@ -185,4 +191,25 @@ func CheckoutSource(ctx context.Context, repository Repository, sha string) (str
 		return "", invalid("approved commit no longer available")
 	}
 	return repository.Source, nil
+}
+
+// Container deployments use a dedicated source volume. Resolve both the work
+// tree and common Git directory before allowing any local repository access.
+func approvedSourcePath(path string) error {
+	root := os.Getenv("FORGE_SOURCE_ROOT")
+	if root == "" {
+		return nil
+	}
+	if !filepath.IsAbs(root) || filepath.Clean(root) == "/" {
+		return invalid("invalid configured source directory")
+	}
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return invalid("configured source directory unavailable")
+	}
+	rel, err := filepath.Rel(resolved, path)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return invalid("local repository must be inside the configured source directory")
+	}
+	return nil
 }

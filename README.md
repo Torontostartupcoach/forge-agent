@@ -2,7 +2,7 @@
 
 Forge is an open-source project for a self-hosted autonomous coding agent. It aims to keep a queue of approved software development tasks moving around the clock, using an iterative coding loop, durable execution state, and verifiable results.
 
-Phases 1–6 supply the Go CLI, verified OpenCode installer, durable SQLite queue, approved intake, authenticated loopback API, isolated native worker lanes, guarded verification, durable checkpoints and proof packets for real OpenCode coding jobs. A live DeepSeek Flash free-model test completed at $0.00. The authenticated operator dashboard is available. Docker deployment and the 24-hour soak are upcoming milestones.
+Phases 1–7 supply the Go CLI, verified OpenCode installer, durable SQLite queue, approved intake, authenticated loopback API, isolated native worker lanes, guarded verification, durable checkpoints and proof packets for real OpenCode coding jobs. A live DeepSeek Flash free-model test completed at $0.00. The authenticated operator dashboard and isolated Docker deployment are available. The 24-hour soak and first public release are upcoming milestones.
 
 ## What Forge will do
 
@@ -30,7 +30,21 @@ To check the planning package, clone the repository and run:
 ./scripts/verify.sh --plan-only
 ```
 
-## Install Forge
+## Install with Docker
+
+Clone the repository, then build and start the two worker lanes and controller. Both workers default to the native included DeepSeek Flash free route.
+
+```sh
+git clone https://github.com/Torontostartupcoach/forge-agent.git
+cd forge-agent
+docker compose build
+docker compose up -d --wait
+docker compose ps
+```
+
+Open `http://127.0.0.1:8090/dashboard/` and sign in using the private credential from `docker compose exec -T controller cat /data/operator.token`. See the [Docker deployment guide](docs/DOCKER.md) for source registration, per-lane model settings, recovery, backup and verification.
+
+## Install Forge locally
 
 Requirements are Git, Go 1.27.5 (or Go toolchain selection), curl, and unzip or tar on macOS/Linux (ARM64 or AMD64).
 

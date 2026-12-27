@@ -219,12 +219,25 @@ func Token(directory string) (string, error) {
 }
 
 func Serve(ctx context.Context, address string, store *queue.Store, token string, ready func(string)) error {
+	return serve(ctx, address, store, token, ready, false)
+}
+
+// ServeContainer listens on the container interface; Compose publishes it only to host loopback.
+func ServeContainer(ctx context.Context, address string, store *queue.Store, token string, ready func(string)) error {
+	_, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	return serve(ctx, net.JoinHostPort("0.0.0.0", port), store, token, ready, true)
+}
+
+func serve(ctx context.Context, address string, store *queue.Store, token string, ready func(string), container bool) error {
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
-	if !listener.Addr().(*net.TCPAddr).IP.IsLoopback() {
+	if !container && !listener.Addr().(*net.TCPAddr).IP.IsLoopback() {
 		return fmt.Errorf("API must bind to loopback")
 	}
 	server := &http.Server{Handler: Handler(store, token), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,

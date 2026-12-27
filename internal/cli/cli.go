@@ -33,6 +33,7 @@ Usage:
   forge jobs recover <job-id> --confirm-stopped
   forge queue pause|resume|status
   forge serve [--fake|--opencode]
+  forge controller | worker | health | worker-health (container runtime)
 
 doctor validates configuration and checks the installed toolchain without
 starting a model session. A compatible OpenCode CLI and Git are required
@@ -90,6 +91,17 @@ func Run(ctx context.Context, args []string, output, errorOutput io.Writer, look
 		}
 		if !report.Ready {
 			return 1
+		}
+	case "controller", "worker", "health", "worker-health":
+		if len(args) != 1 {
+			return fail("usage", "container runtime command takes no arguments", 2)
+		}
+		cfg, err := config.Load(lookup)
+		if err != nil {
+			return fail("invalid_config", err.Error(), 2)
+		}
+		if err := containerCommand(ctx, args[0], output, cfg, lookup); err != nil {
+			return fail("container_runtime", err.Error(), 1)
 		}
 	case "repo", "submit", "jobs", "status", "serve", "queue", "logs", "proof", "artifact":
 		cfg, err := config.Load(lookup)

@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: Phase 6 authenticated operator dashboard implemented and tested with the native worker loop. Phase 7 Docker deployment and restart persistence is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
+Status: Phase 7 isolated Docker deployment and stack restart, stale-worker recovery and cold backup/restore verified. Phase 8 continuous operation and release candidate is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
 
 ## 1. Foundation and provenance
 
@@ -99,11 +99,11 @@ Status: Phase 6 authenticated operator dashboard implemented and tested with the
 
 **Verification:** Clean Compose install healthy, restart persists state, two workers finish synthetic jobs, credentials/files isolated.
 
-- [ ] Build pinned non-root controller and worker images; document supported platform/dependency matrix.
-- [ ] Create Docker Compose with persistent controller volume, dedicated per-lane workspaces, private worker communication, loopback operator binding, generated credential onboarding and health checks.
-- [ ] Add configuration examples and support per-lane model authorization without host bind mounts or host Docker socket. Enforce CPU/memory/disk/log/time caps.
-- [ ] Verify clean install, shutdown, graceful restart, stale worker recovery and backup/restore on disposable volumes; test unauthorized access and out-of-root attempts.
-- [ ] Build both AMD64 and ARM64 images and document verification commands and safe rollback.
+- [x] Build pinned non-root controller and worker images; document supported platform/dependency matrix.
+- [x] Create Docker Compose with persistent controller volume, dedicated per-lane workspaces, private worker communication, loopback operator binding, generated credential onboarding and health checks.
+- [x] Add configuration examples and support per-lane model authorization without host bind mounts or host Docker socket. Enforce CPU/memory/disk/log/time caps.
+- [x] Verify clean install, shutdown, graceful restart, stale worker recovery and backup/restore on disposable volumes; test unauthorized access and out-of-root attempts.
+- [x] Build both AMD64 and ARM64 images and document verification commands and safe rollback.
 
 ## 8. Release candidate and continuous operation
 

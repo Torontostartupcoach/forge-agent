@@ -28,9 +28,9 @@ Choose **Submit work**. Register a trusted repository with an approved ref and e
 
 ## Access and operating boundaries
 
-The local browser session is derived from the generated operator credential and signed with an expiry. Its cookie is HTTP-only, SameSite Strict, and scoped to the dashboard; the API accepts only its existing bearer authorization. The dashboard enforces loopback Host validation, same-origin form requests, CSRF tokens, explicit confirmation for state changes, HTML escaping, and a restrictive Content Security Policy. Do not expose the current local controller to an untrusted network. The release's container isolation and deployment guide are Phase 7 work.
+The local browser session is derived from the generated operator credential and signed with an expiry. Its cookie is HTTP-only, SameSite Strict, and scoped to the dashboard; the API accepts only its existing bearer authorization. The dashboard enforces loopback Host validation, same-origin form requests, CSRF tokens, explicit confirmation for state changes, HTML escaping, and a restrictive Content Security Policy. Do not expose the current local controller to an untrusted network. Use the [Docker deployment guide](DOCKER.md) for the isolated worker services.
 
-The dashboard surfaces the approved queue and job proof; publishing, merging or deploying code remains an operator action. Verification commands currently execute under the local Forge user's privileges. Use trusted synthetic repositories and approved commands until the container deployment milestone.
+The dashboard surfaces the approved queue and job proof; publishing, merging or deploying code remains an operator action. Local verification commands execute under the local Forge user's privileges. The Docker deployment executes checks in isolated unprivileged worker containers; use trusted repositories and approved commands.
 
 ## Verification
 
