@@ -38,6 +38,8 @@ type Task struct {
 	ID           string     `json:"id"`
 	Instructions string     `json:"instructions"`
 	Verify       [][]string `json:"verify"`
+	FakeOutcome  string     `json:"fake_outcome,omitempty"`
+	FakeDelayMS  int        `json:"fake_delay_ms,omitempty"`
 }
 
 type Budget struct {
@@ -55,6 +57,7 @@ type Plan struct {
 	Model        string `json:"model"`
 	Budget       Budget `json:"budget"`
 	Tasks        []Task `json:"tasks"`
+	Simulation   bool   `json:"simulation,omitempty"`
 }
 
 type SubmitRequest struct {
@@ -76,6 +79,9 @@ type Job struct {
 	ScheduledAt  string `json:"scheduled_at"`
 	CurrentTask  int    `json:"current_task"`
 	Checkpoint   string `json:"checkpoint"`
+	AttemptCount int    `json:"attempt_count"`
+	ErrorClass   string `json:"error_class,omitempty"`
+	StartedAt    string `json:"started_at,omitempty"`
 	Plan         Plan   `json:"approved_plan"`
 }
 
@@ -125,6 +131,14 @@ func validateSubmission(request SubmitRequest, repository Repository) error {
 			return invalid("require unique task IDs, instructions and explicit verification commands")
 		}
 		seen[task.ID] = true
+		if (!plan.Simulation && (task.FakeOutcome != "" || task.FakeDelayMS != 0)) || task.FakeDelayMS < 0 || task.FakeDelayMS > 60000 {
+			return invalid("fake fixtures require simulation approval and a bounded delay")
+		}
+		switch task.FakeOutcome {
+		case "", "success", "retry_once", "retry_always", "blocked":
+		default:
+			return invalid("unknown fake fixture outcome")
+		}
 		for _, command := range task.Verify {
 			if len(command) == 0 || len(command) > 100 || strings.TrimSpace(command[0]) == "" ||
 				strings.HasPrefix(command[0], "-") {

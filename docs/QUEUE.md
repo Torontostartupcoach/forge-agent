@@ -61,7 +61,7 @@ Get the full commit SHA of the approved ref. Save the following example as `plan
 ./.forge/bin/forge status <job-id>
 ```
 
-A new job requires a full lowercase SHA matching the registered local or publicly advertised remote ref tip at intake. Forge computes the SHA-256 of the normalized approved plan and verifies it when reading jobs. Exact retries using the same idempotency key return the original job even if the branch advances. Reusing a key with a changed approval or priority is rejected. The plan and job approval columns are protected from updates at the database level. Spend is in millionths of USD; zero expresses a zero-spend cap. Requests, attempts, tokens and duration must have finite positive limits. Phase 2 records these caps; runtime enforcement arrives with the executor. Jobs remain queued until workers exist.
+A new job requires a full lowercase SHA matching the registered local or publicly advertised remote ref tip at intake. Forge computes the SHA-256 of the normalized approved plan and verifies it when reading jobs. Exact retries using the same idempotency key return the original job even if the branch advances. Reusing a key with a changed approval or priority is rejected. The plan and job approval columns are protected from updates at the database level. Spend is in millionths of USD; zero expresses a zero-spend cap. Requests, attempts, tokens and duration must have finite positive limits. Phase 2 records these caps; runtime enforcement arrives with the executor. Non-simulation jobs remain queued until the real model adapter is available. See [native workers](WORKERS.md) for explicit simulation approval.
 
 ## Authenticated local HTTP API
 
@@ -79,7 +79,7 @@ Default bind: 127.0.0.1:8090. On first startup, Forge creates a random operator 
 | GET | /v1/jobs |
 | GET | /v1/jobs/{id} |
 
-The POST endpoints accept the same JSON objects as the CLI. Responses are JSON, with 400 for invalid input, 401 for missing/incorrect authentication, 404 for unknown IDs and 409 for conflicting approval/idempotency. Request bodies are bounded to 1 MiB, unknown fields rejected and errors avoid echoing confidential input. Forge's server is a single-operator loopback service. CLI access requires local access to the data directory. There is no execution or state-transition endpoint yet; lease fencing and execution will be wired in Phase 3–5.
+The POST endpoints accept the same JSON objects as the CLI. Responses are JSON, with 400 for invalid input, 401 for missing/incorrect authentication, 404 for unknown IDs and 409 for conflicting approval/idempotency. Request bodies are bounded to 1 MiB, unknown fields rejected and errors avoid echoing confidential input. Forge's server is a single-operator loopback service. CLI access requires local access to the data directory. Phase 3 adds authenticated queue controls and an explicitly enabled simulation scheduler. See [native workers and recovery](WORKERS.md) for the controls and safety boundary.
 
 ## Verification
 

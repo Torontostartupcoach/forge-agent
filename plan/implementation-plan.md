@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: Phase 2 queue and plan intake implemented; Phase 3 worker leases and isolated checkout is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
+Status: Phase 3 native scheduler, worker leases and isolated checkout implemented; Phase 4 guarded implementation loop and proof is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
 
 ## 1. Foundation and provenance
 
@@ -39,12 +39,12 @@ Status: Phase 2 queue and plan intake implemented; Phase 3 worker leases and iso
 
 **Verification:** Competing worker, crash and cancellation fixture tests pass.
 
-- [ ] Add controller service, queue scheduler and worker registration with scoped credentials, lane cap and atomic claims/fencing.
-- [ ] Create job-specific managed checkout paths at the approved SHA; reject traversal, symlink escape, dirty user checkout and unauthorized repository.
-- [ ] Implement worker heartbeat, lease expiry and recovery; fence stale workers, require proof of termination or safe isolated retry before reassigning.
-- [ ] Add fake executor with deterministic structured events, controlled exit status, delays, retryable and blocked failure fixtures.
-- [ ] Add queue pause/resume, cancellation and process-group termination semantics. Persist error class/backoff and attempt counters.
-- [ ] Verify two repositories progress in parallel under a lane cap, same-repository jobs serialize, and recovery does not double-claim.
+- [x] Add controller service, queue scheduler and worker registration with scoped credentials, lane cap and atomic claims/fencing.
+- [x] Create job-specific managed checkout paths at the approved SHA; reject traversal, symlink escape, dirty user checkout and unauthorized repository.
+- [x] Implement worker heartbeat, lease expiry and recovery; fence stale workers, require proof of termination or safe isolated retry before reassigning.
+- [x] Add fake executor with deterministic structured events, controlled exit status, delays, retryable and blocked failure fixtures.
+- [x] Add queue pause/resume, cancellation and process-group termination semantics. Persist error class/backoff and attempt counters.
+- [x] Verify two repositories progress in parallel under a lane cap, same-repository jobs serialize, and recovery does not double-claim.
 
 ## 4. Guarded implementation loop and proof packet
 

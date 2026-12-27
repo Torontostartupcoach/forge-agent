@@ -71,8 +71,8 @@ func Load(lookup Lookup) (Config, error) {
 		*field.path = clean
 	}
 	config.WorkerCount, err = strconv.Atoi(value("FORGE_WORKER_COUNT", "1"))
-	if err != nil || config.WorkerCount < 1 {
-		return Config{}, &Error{"FORGE_WORKER_COUNT", "must be a positive integer"}
+	if err != nil || config.WorkerCount < 1 || config.WorkerCount > 64 {
+		return Config{}, &Error{"FORGE_WORKER_COUNT", "must be between 1 and 64"}
 	}
 	if config.Model != "" {
 		provider, model, ok := strings.Cut(config.Model, "/")

@@ -18,7 +18,7 @@ flowchart LR
 
 **Controller:** owns the database, queue, admission, budgets, cancellation, leases, state transitions, operator API and durable evidence metadata. A transient worker or model failure never changes the approved plan.
 
-**Workers:** authenticate to the controller over a private local transport, claim scoped job leases, create a job-specific checkout, perform a task, verify, and return evidence. Each lane runs with constrained filesystem/process privileges and its own work directory. A worker receives no controller database access, administrative GitHub credential, production credential, host home directory, or host Docker socket.
+**Workers:** Phase 3 uses trusted controller-managed local lanes with scoped credentials and generation fencing. Later isolated worker processes authenticate over a private local transport, claim scoped job leases, create a job-specific checkout, perform a task, verify, and return evidence. Each lane runs with constrained filesystem/process privileges and its own work directory. A worker receives no controller database access, administrative GitHub credential, production credential, host home directory, or host Docker socket.
 
 **Executors:** a common interface with a fake adapter for tests and an OpenCode adapter for the first real workflow. The optional Dex adapter uses the operator-installed executable only after provenance and compatibility are established. Do not copy or distribute the historical binary.
 
@@ -26,7 +26,7 @@ flowchart LR
 
 ## Job state and persistence
 
-SQLite and local artifact files on a durable controller volume. Phase 2 implements the registry, immutable plan intake, job records, audit events and schema constraints. See the [queue guide](../docs/QUEUE.md). Use schema migrations and transactions. All time values are UTC; identifiers are opaque; paths stored relative to managed job roots.
+SQLite and local artifact files on a durable controller volume. [Phase 3](../docs/WORKERS.md) implements the native scheduler and lease recovery; Phase 2 implements the registry, immutable plan intake, job records, audit events and schema constraints. See the [queue guide](../docs/QUEUE.md). Use schema migrations and transactions. All time values are UTC; identifiers are opaque; paths stored relative to managed job roots.
 
 | Entity | Essential fields |
 |---|---|

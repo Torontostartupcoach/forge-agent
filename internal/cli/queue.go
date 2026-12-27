@@ -11,6 +11,7 @@ import (
 	"github.com/Torontostartupcoach/forge-agent/internal/config"
 	"github.com/Torontostartupcoach/forge-agent/internal/operator"
 	"github.com/Torontostartupcoach/forge-agent/internal/queue"
+	"github.com/Torontostartupcoach/forge-agent/internal/worker"
 )
 
 func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.Config) error {
@@ -25,16 +26,20 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 			return fmt.Errorf("%w: usage: forge submit <plan.json>", queue.ErrInvalid)
 		}
 	case "jobs":
-		if len(args) != 2 || args[1] != "list" {
-			return fmt.Errorf("%w: usage: forge jobs list", queue.ErrInvalid)
+		if !(len(args) == 2 && args[1] == "list") && !(len(args) == 3 && args[1] == "cancel") && !(len(args) == 4 && args[1] == "recover" && args[3] == "--confirm-stopped") {
+			return fmt.Errorf("%w: usage: forge jobs list|cancel <id>|recover <id> --confirm-stopped", queue.ErrInvalid)
+		}
+	case "queue":
+		if len(args) != 2 || (args[1] != "pause" && args[1] != "resume" && args[1] != "status") {
+			return fmt.Errorf("%w: usage: forge queue pause|resume|status", queue.ErrInvalid)
 		}
 	case "status":
 		if len(args) != 2 {
 			return fmt.Errorf("%w: usage: forge status <job-id>", queue.ErrInvalid)
 		}
 	case "serve":
-		if len(args) != 1 {
-			return fmt.Errorf("%w: usage: forge serve", queue.ErrInvalid)
+		if len(args) != 1 && !(len(args) == 2 && args[1] == "--fake") {
+			return fmt.Errorf("%w: usage: forge serve [--fake]", queue.ErrInvalid)
 		}
 	}
 	store, err := queue.Open(ctx, cfg.DataDir)
@@ -77,11 +82,36 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 		}
 		return encode(job)
 	case "jobs":
+		if args[1] == "cancel" {
+			job, err := store.Cancel(ctx, args[2])
+			if err != nil {
+				return err
+			}
+			return encode(job)
+		}
+		if args[1] == "recover" {
+			job, err := store.Recover(ctx, args[2], true)
+			if err != nil {
+				return err
+			}
+			return encode(job)
+		}
 		jobs, err := store.Jobs(ctx)
 		if err != nil {
 			return err
 		}
 		return encode(jobs)
+	case "queue":
+		if args[1] != "status" {
+			if err := store.SetPaused(ctx, args[1] == "pause"); err != nil {
+				return err
+			}
+		}
+		paused, err := store.QueuePaused(ctx)
+		if err != nil {
+			return err
+		}
+		return encode(map[string]bool{"paused": paused})
 	case "status":
 		job, err := store.Job(ctx, args[1])
 		if err != nil {
@@ -93,9 +123,24 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 		if err != nil {
 			return err
 		}
-		return operator.Serve(ctx, cfg.ListenAddr, store, token, func(address string) {
+		serveCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		var schedulerDone chan error
+		err = operator.Serve(serveCtx, cfg.ListenAddr, store, token, func(address string) {
 			fmt.Fprintf(out, "Forge API listening on http://%s (operator.token stored in data directory)\n", address)
+			if len(args) == 2 {
+				schedulerDone = make(chan error, 1)
+				scheduler := worker.Scheduler{Store: store, DataDir: cfg.DataDir, Lanes: cfg.WorkerCount, Executor: worker.Fake{}, Emit: func(event worker.Event) { _ = json.NewEncoder(out).Encode(event) }}
+				go func() { schedulerDone <- scheduler.Run(serveCtx); cancel() }()
+			}
 		})
+		cancel()
+		if schedulerDone != nil {
+			if workerErr := <-schedulerDone; workerErr != nil {
+				return workerErr
+			}
+		}
+		return err
 	}
 	return errors.New("unexpected queue command")
 }

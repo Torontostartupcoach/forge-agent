@@ -2,7 +2,7 @@
 
 Forge is an open-source project for a self-hosted autonomous coding agent. It aims to keep a queue of approved software development tasks moving around the clock, using an iterative coding loop, durable execution state, and verifiable results.
 
-Phases 1–2 supply a Go CLI, a verified OpenCode installer, a durable SQLite queue, approved repository/plan intake and an authenticated loopback API. Worker execution and deployment images are upcoming milestones.
+Phases 1–3 supply the Go CLI, verified OpenCode installer, durable SQLite queue, approved intake, authenticated loopback API, isolated native worker lanes and deterministic simulation scheduler. Real model execution, independent verification and deployment images are upcoming milestones.
 
 ## What Forge will do
 
@@ -52,6 +52,7 @@ See the [toolchain guide](docs/TOOLCHAIN.md) for supported versions, an optional
 ## Queue and workflow
 
 - [Queue and API guide](docs/QUEUE.md) — register repositories and submit immutable, budgeted plans.
+- [Native workers and simulation guide](docs/WORKERS.md) — start the scheduler, test parallel jobs and recover expired leases.
 - [Dex maintenance evaluation](docs/DEX-STRATEGY.md) — native Forge workflow and optional legacy compatibility.
 
 ## License

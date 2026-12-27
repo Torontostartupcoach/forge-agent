@@ -7,3 +7,4 @@
 - Add build, race, vulnerability and secret checks in GitHub Actions.
 
 - Add SQLite migrations, immutable approved plans, idempotent job intake, audit state transitions and a credential-protected loopback operator API.
+- Add native simulation scheduler, per-worker credentials, fenced leases, isolated Git checkouts, persistent task retries, queue pause/resume, cancellation and explicit expired-lease recovery.

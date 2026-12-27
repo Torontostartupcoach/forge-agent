@@ -18,6 +18,9 @@ import (
 //go:embed schema.sql
 var schema string
 
+//go:embed migration2.sql
+var migration2 string
+
 type Store struct{ db *sql.DB }
 
 func Open(ctx context.Context, directory string) (*Store, error) {
@@ -66,22 +69,28 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	switch version {
-	case 0:
+	if version < 0 || version > 2 {
+		return fmt.Errorf("unsupported database schema version %d", version)
+	}
+	if version == 0 {
 		if _, err := tx.ExecContext(ctx, schema); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=1"); err != nil {
+		version = 1
+	}
+	if version == 1 {
+		if _, err := tx.ExecContext(ctx, migration2); err != nil {
 			return err
 		}
-	case 1:
-	default:
-		return fmt.Errorf("unsupported database schema version %d", version)
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=2"); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
 
-func now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z") }
+func now() string                      { return timestamp(time.Now()) }
+func timestamp(value time.Time) string { return value.UTC().Format("2006-01-02T15:04:05.000000000Z") }
 
 func (s *Store) Register(ctx context.Context, input RegisterRequest) (Repository, error) {
 	request, identity, err := canonicalRepository(ctx, input)
@@ -126,7 +135,7 @@ func (s *Store) Repository(ctx context.Context, id string) (Repository, error) {
 }
 
 const jobSelect = `SELECT j.id,j.repository_id,j.plan_hash,j.base_sha,j.state,j.reason,j.priority,
-    j.created_at,j.updated_at,j.scheduled_at,j.current_task,j.checkpoint,p.body_json
+    j.created_at,j.updated_at,j.scheduled_at,j.current_task,j.checkpoint,j.attempt_count,j.error_class,j.started_at,p.body_json
     FROM jobs j JOIN plans p ON p.hash=j.plan_hash`
 
 type scanner interface{ Scan(...any) error }
@@ -135,7 +144,7 @@ func scanJob(row scanner) (Job, error) {
 	var job Job
 	var body string
 	err := row.Scan(&job.ID, &job.RepositoryID, &job.PlanHash, &job.BaseSHA, &job.State, &job.Reason, &job.Priority,
-		&job.CreatedAt, &job.UpdatedAt, &job.ScheduledAt, &job.CurrentTask, &job.Checkpoint, &body)
+		&job.CreatedAt, &job.UpdatedAt, &job.ScheduledAt, &job.CurrentTask, &job.Checkpoint, &job.AttemptCount, &job.ErrorClass, &job.StartedAt, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, ErrNotFound
 	}
@@ -237,7 +246,7 @@ var transitions = map[string]map[string]bool{
 	"preparing":  {"running": true, "retry_wait": true, "blocked": true, "cancelling": true, "failed": true},
 	"running":    {"verifying": true, "retry_wait": true, "blocked": true, "cancelling": true, "failed": true},
 	"verifying":  {"running": true, "retry_wait": true, "blocked": true, "cancelling": true, "failed": true, "completed": true},
-	"retry_wait": {"queued": true, "blocked": true, "cancelled": true},
+	"retry_wait": {"queued": true, "preparing": true, "blocked": true, "cancelled": true},
 	"blocked":    {"queued": true, "cancelled": true},
 	"cancelling": {"cancelled": true, "blocked": true, "failed": true},
 }

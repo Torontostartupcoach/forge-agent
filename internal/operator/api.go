@@ -65,6 +65,34 @@ func Handler(store *queue.Store, token string) http.Handler {
 		job, err := store.Job(r.Context(), r.PathValue("id"))
 		respond(w, job, err)
 	})
+	mux.HandleFunc("GET /v1/queue", func(w http.ResponseWriter, r *http.Request) {
+		paused, err := store.QueuePaused(r.Context())
+		respond(w, map[string]bool{"paused": paused}, err)
+	})
+	mux.HandleFunc("POST /v1/queue/{action}", func(w http.ResponseWriter, r *http.Request) {
+		action := r.PathValue("action")
+		if action != "pause" && action != "resume" {
+			respond(w, nil, queue.ErrNotFound)
+			return
+		}
+		err := store.SetPaused(r.Context(), action == "pause")
+		respond(w, map[string]bool{"paused": action == "pause"}, err)
+	})
+	mux.HandleFunc("POST /v1/jobs/{id}/cancel", func(w http.ResponseWriter, r *http.Request) {
+		job, err := store.Cancel(r.Context(), r.PathValue("id"))
+		respond(w, job, err)
+	})
+	mux.HandleFunc("POST /v1/jobs/{id}/recover", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			ConfirmedStopped bool `json:"confirmed_stopped"`
+		}
+		if err := Decode(r.Body, &input); err != nil {
+			respond(w, nil, err)
+			return
+		}
+		job, err := store.Recover(r.Context(), r.PathValue("id"), input.ConfirmedStopped)
+		respond(w, job, err)
+	})
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, map[string]string{"status": "ok"}, nil)
 	})

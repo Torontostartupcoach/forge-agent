@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"os"
 	"os/exec"
@@ -9,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -46,11 +48,20 @@ func originIdentity(origin string) (string, bool) {
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.hooksPath=/dev/null", "-c", "protocol.ext.allow=never", "-c", "protocol.file.allow=never"}, args...)...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "protocol.ext.allow=never", "-c", "protocol.file.allow=never"}, args...)...)
 	if dir == "" {
 		dir = "/"
 	}
 	cmd.Dir = dir
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C"}
 	output, err := cmd.Output()
@@ -150,4 +161,28 @@ func validateBase(ctx context.Context, repository Repository, sha string) error 
 		return invalid("base SHA does not match the approved local ref tip")
 	}
 	return nil
+}
+
+// CheckoutSource revalidates authorization and rejects dirty local sources.
+// A pinned commit may remain valid after the registered branch advances.
+func CheckoutSource(ctx context.Context, repository Repository, sha string) (string, error) {
+	if !repository.Enabled || !commitSHA.MatchString(sha) {
+		return "", invalid("repository or base is not approved")
+	}
+	if _, ok := canonicalURL(repository.Source); ok {
+		return repository.Source, nil
+	}
+	registered, identity, err := canonicalRepository(ctx, repository.RegisterRequest)
+	if err != nil || registered.Source != repository.Source || identity != repository.Identity {
+		return "", invalid("registered repository identity changed")
+	}
+	dirty, err := git(ctx, repository.Source, "status", "--porcelain", "--untracked-files=all")
+	if err != nil || dirty != "" {
+		return "", invalid("registered local repository must be clean")
+	}
+	commit, err := git(ctx, repository.Source, "rev-parse", "--verify", sha+"^{commit}")
+	if err != nil || commit != sha {
+		return "", invalid("approved commit no longer available")
+	}
+	return repository.Source, nil
 }
