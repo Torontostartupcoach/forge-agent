@@ -32,7 +32,7 @@ Usage:
   forge jobs cancel <job-id>
   forge jobs recover <job-id> --confirm-stopped
   forge queue pause|resume|status
-  forge serve [--fake]
+  forge serve [--fake|--opencode]
 
 doctor validates configuration and checks the installed toolchain without
 starting a model session. A compatible OpenCode CLI and Git are required
@@ -96,7 +96,7 @@ func Run(ctx context.Context, args []string, output, errorOutput io.Writer, look
 		if err != nil {
 			return fail("invalid_config", err.Error(), 2)
 		}
-		if err := queueCommand(ctx, args, output, cfg); err != nil {
+		if err := queueCommand(ctx, args, output, cfg, lookup); err != nil {
 			if errors.Is(err, queue.ErrInvalid) || errors.Is(err, queue.ErrConflict) || errors.Is(err, queue.ErrNotFound) {
 				return fail("queue_input", err.Error(), 2)
 			}

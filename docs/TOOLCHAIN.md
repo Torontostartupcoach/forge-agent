@@ -14,7 +14,7 @@ Forge installs OpenCode separately from the host's existing CLI and configuratio
 
 The legacy harness used 1.18.32. The 2.6.7 CLI was downloaded, checksum-verified and probed with an isolated temporary home. Its run help exposes `--standalone`, `--archived`, `--format json`, `--model`, `--thinking` and `--session`. V2 uses the process working directory instead of the historical `--dir` flag. The old `--pure` flag is absent. V2 normally uses a shared background service, so each future worker will use the standalone mode and its own configuration and checkout. Archived sessions prevent scripted jobs from cluttering interactive sessions.
 
-The adapter will set an explicit model and bounded permissions; V2 uses ordered action/resource/effect permission rules. External-directory access needs explicit denial, and broad auto-approval and unreviewed plugins are unsuitable for unattended execution. These controls and NDJSON event parsing will be tested in the executor phase. See the [migration guide](https://opencode.ai/docs/migrate-v1), [CLI docs](https://opencode.ai/docs/cli/commands) and [permissions docs](https://opencode.ai/docs/permissions/).
+The [adapter](OPENCODE.md) sets an explicit model and bounded permissions; V2 uses ordered action/resource/effect permission rules. External-directory access needs explicit denial, and broad auto-approval and unreviewed plugins are unsuitable for unattended execution. Phase 5 tests these controls and NDJSON event parsing. See the [migration guide](https://opencode.ai/docs/migrate-v1), [CLI docs](https://opencode.ai/docs/cli/commands) and [permissions docs](https://opencode.ai/docs/permissions/).
 
 ## Optional Dex installation
 

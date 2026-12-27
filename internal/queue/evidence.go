@@ -72,8 +72,9 @@ type AttemptRecord struct {
 	EvidenceHash   string `json:"evidence_hash,omitempty"`
 }
 type JobLogs struct {
-	Attempts []AttemptRecord `json:"attempts"`
-	Evidence []Evidence      `json:"verification_evidence"`
+	Attempts      []AttemptRecord `json:"attempts"`
+	Evidence      []Evidence      `json:"verification_evidence"`
+	ModelRequests []ModelRequest  `json:"model_requests,omitempty"`
 }
 type ProofPacket struct {
 	JobID          string          `json:"job_id"`
@@ -87,8 +88,10 @@ type ProofPacket struct {
 	CompletedTasks int             `json:"completed_tasks"`
 	TotalTasks     int             `json:"total_tasks"`
 	Attempts       int             `json:"attempts"`
-	Tokens         int             `json:"tokens"`
-	SpendMicros    int             `json:"spend_micros"`
+	Tokens         int64           `json:"tokens"`
+	SpendMicros    int64           `json:"spend_micros"`
+	Usage          *UsageTotals    `json:"model_usage,omitempty"`
+	Model          string          `json:"model,omitempty"`
 	Evidence       []EvidenceRef   `json:"evidence"`
 	AttemptRecords []AttemptRecord `json:"attempt_records"`
 	RemainingTasks []string        `json:"remaining_tasks"`
@@ -130,7 +133,7 @@ func (s *Store) MarkVerifying(ctx context.Context, lease Lease) error {
 	if err != nil {
 		return err
 	}
-	if !job.Plan.VerifiedSimulation || job.State != "running" || job.CurrentTask >= len(job.Plan.Tasks) {
+	if !job.Plan.RequiresVerification() || job.State != "running" || job.CurrentTask >= len(job.Plan.Tasks) {
 		return fmt.Errorf("%w: invalid verification transition", ErrConflict)
 	}
 	at := now()
@@ -256,7 +259,7 @@ func (s *Store) RecordEvidence(ctx context.Context, lease Lease, taskID string, 
 	if err != nil {
 		return err
 	}
-	if (job.State != "verifying" && !(job.State == "cancelling" && commit == "")) || !job.Plan.VerifiedSimulation || job.CurrentTask >= len(job.Plan.Tasks) || job.Plan.Tasks[job.CurrentTask].ID != taskID {
+	if (job.State != "verifying" && !(job.State == "cancelling" && commit == "")) || !job.Plan.RequiresVerification() || job.CurrentTask >= len(job.Plan.Tasks) || job.Plan.Tasks[job.CurrentTask].ID != taskID {
 		return fmt.Errorf("%w: stale verification", ErrConflict)
 	}
 	expected := ExpectedChecks(job.Plan, job.CurrentTask)
@@ -289,6 +292,15 @@ func (s *Store) RecordEvidence(ctx context.Context, lease Lease, taskID string, 
 		return invalid("checkpoint requires all approved checks to pass")
 	}
 	evidence := Evidence{JobID: job.ID, PlanHash: job.PlanHash, TaskID: taskID, Ordinal: ordinal, Generation: lease.Generation, Passed: passed, Final: job.CurrentTask == len(job.Plan.Tasks)-1, Checks: checks, CommitSHA: commit, CreatedAt: now()}
+	if passed && job.Plan.LiveExecution {
+		var count int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM model_requests WHERE job_id=? AND task_id=? AND ordinal=? AND state='complete'", job.ID, taskID, ordinal).Scan(&count); err != nil {
+			return err
+		}
+		if count == 0 {
+			return invalid("live checkpoint requires accounted model request")
+		}
+	}
 	if passed {
 		if !commitSHA.MatchString(commit) || !validPack(pack, len(job.BaseSHA)) || commit == job.BaseSHA || commit == job.Checkpoint {
 			return invalid("invalid checkpoint commit or pack")
@@ -382,6 +394,11 @@ func (s *Store) Logs(ctx context.Context, id string) (JobLogs, error) {
 		return JobLogs{}, err
 	}
 	logs := JobLogs{Attempts: records, Evidence: []Evidence{}}
+	requests, err := modelRequests(ctx, s.db, id)
+	if err != nil {
+		return JobLogs{}, err
+	}
+	logs.ModelRequests = requests
 	for _, ref := range refs {
 		data, err := s.readArtifact(id, ref.EvidenceHash)
 		if err != nil {
@@ -434,7 +451,20 @@ func (s *Store) packet(ctx context.Context, db queryer, job Job, complete bool) 
 	if err != nil {
 		return ProofPacket{}, err
 	}
-	packet := ProofPacket{AttemptRecords: records, JobID: job.ID, PlanHash: job.PlanHash, BaseSHA: job.BaseSHA, ResultSHA: job.Checkpoint, State: job.State, Reason: job.Reason, Simulation: true, Complete: complete, CompletedTasks: job.CurrentTask, TotalTasks: len(job.Plan.Tasks), Attempts: job.AttemptCount, Evidence: refs, RemainingTasks: []string{}}
+	packet := ProofPacket{AttemptRecords: records, JobID: job.ID, PlanHash: job.PlanHash, BaseSHA: job.BaseSHA, ResultSHA: job.Checkpoint, State: job.State, Reason: job.Reason, Simulation: job.Plan.Simulation, Complete: complete, CompletedTasks: job.CurrentTask, TotalTasks: len(job.Plan.Tasks), Attempts: job.AttemptCount, Evidence: refs, RemainingTasks: []string{}}
+	if job.Plan.LiveExecution {
+		usage, err := usageTotals(ctx, db, job.ID)
+		if err != nil {
+			return ProofPacket{}, err
+		}
+		packet.Usage = &usage
+		packet.Model = job.Plan.Model
+		packet.Tokens = usage.Tokens
+		packet.SpendMicros = usage.SpendMicros
+		if complete && (!usage.Known || usage.Requests == 0 || usage.Tokens > job.Plan.Budget.MaxTokens || usage.SpendMicros > job.Plan.Budget.MaxSpendMicros || usage.Requests > job.Plan.Budget.MaxRequests) {
+			return ProofPacket{}, fmt.Errorf("live completion requires accounted usage within approved budget")
+		}
+	}
 	if packet.ResultSHA == "" {
 		packet.ResultSHA = job.BaseSHA
 	}
@@ -495,8 +525,8 @@ func (s *Store) Proof(ctx context.Context, id string) (ProofResponse, error) {
 	if err != nil {
 		return ProofResponse{}, err
 	}
-	if !job.Plan.VerifiedSimulation {
-		return ProofResponse{}, fmt.Errorf("%w: no verified simulation proof", ErrNotFound)
+	if !job.Plan.RequiresVerification() {
+		return ProofResponse{}, fmt.Errorf("%w: no verified job proof", ErrNotFound)
 	}
 	var digest string
 	err = s.db.QueryRowContext(ctx, "SELECT artifact_hash FROM proofs WHERE job_id=?", id).Scan(&digest)

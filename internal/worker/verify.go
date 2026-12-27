@@ -62,7 +62,7 @@ func gitText(ctx context.Context, repo string, args ...string) (string, error) {
 }
 
 func restoreCheckpoint(ctx context.Context, store *queue.Store, repo string, job queue.Job) error {
-	if !job.Plan.VerifiedSimulation {
+	if !job.Plan.RequiresVerification() {
 		return nil
 	}
 	pack, err := store.CheckpointPack(ctx, job)
@@ -171,7 +171,7 @@ func verifyTask(ctx context.Context, repo string, job queue.Job, index int) (ver
 		result.checks[len(result.checks)-1].ErrorClass = result.classification
 		return result, nil
 	}
-	if _, err := gitOperation(ctx, repo, nil, 4096, "-c", "user.name=Forge Simulation", "-c", "user.email=forge@example.invalid",
+	if _, err := gitOperation(ctx, repo, nil, 4096, "-c", "user.name=Forge", "-c", "user.email=forge@example.invalid",
 		"commit", "--quiet", "--no-gpg-sign", "--allow-empty", "-m", "forge: verified "+job.Plan.Tasks[index].ID); err != nil {
 		result.classification = "checkpoint_failed"
 		result.checks[len(result.checks)-1].ErrorClass = result.classification

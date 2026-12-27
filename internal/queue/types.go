@@ -67,6 +67,7 @@ type Plan struct {
 	Tasks              []Task `json:"tasks"`
 	Simulation         bool   `json:"simulation,omitempty"`
 	VerifiedSimulation bool   `json:"verified_simulation,omitempty"`
+	LiveExecution      bool   `json:"live_execution,omitempty"`
 }
 
 type SubmitRequest struct {
@@ -133,6 +134,9 @@ func validateSubmission(request SubmitRequest, repository Repository) error {
 	if len(plan.Tasks) == 0 || len(plan.Tasks) > 1000 {
 		return invalid("require 1–1000 tasks")
 	}
+	if plan.LiveExecution && plan.Simulation {
+		return invalid("live execution and simulation are mutually exclusive")
+	}
 	if plan.VerifiedSimulation && !plan.Simulation {
 		return invalid("verified simulation requires simulation approval")
 	}
@@ -145,7 +149,7 @@ func validateSubmission(request SubmitRequest, repository Repository) error {
 		}
 		seen[task.ID] = true
 		checkCount += len(task.Verify)
-		if plan.VerifiedSimulation && checkCount > 256 {
+		if plan.RequiresVerification() && checkCount > 256 {
 			return invalid("verified simulation supports at most 256 total verification commands")
 		}
 		if task.FakeWrite != nil {
@@ -201,3 +205,5 @@ func ValidFixturePath(path string) bool {
 	}
 	return strings.IndexFunc(path, unicode.IsControl) < 0
 }
+
+func (p Plan) RequiresVerification() bool { return p.VerifiedSimulation || p.LiveExecution }

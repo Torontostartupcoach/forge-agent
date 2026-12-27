@@ -17,12 +17,13 @@ const leaseTTL = 6 * time.Second
 const pollInterval = 200 * time.Millisecond
 
 type Scheduler struct {
-	Store    *queue.Store
-	DataDir  string
-	Lanes    int
-	Executor Executor
-	Emit     func(Event)
-	mu       sync.Mutex
+	Store     *queue.Store
+	DataDir   string
+	Lanes     int
+	LiveModel string
+	Executor  Executor
+	Emit      func(Event)
+	mu        sync.Mutex
 }
 
 func (s *Scheduler) emit(event Event) {
@@ -107,7 +108,7 @@ func (s *Scheduler) lane(ctx context.Context) error {
 		_ = s.Store.RetireWorker(cleanup, worker)
 	}()
 	for ctx.Err() == nil {
-		lease, err := s.Store.Claim(ctx, worker, s.Lanes, leaseTTL)
+		lease, err := s.Store.ClaimMode(ctx, worker, s.Lanes, leaseTTL, s.LiveModel)
 		if errors.Is(err, queue.ErrNoJob) {
 			select {
 			case <-ctx.Done():
@@ -215,7 +216,17 @@ func (s *Scheduler) runTasks(ctx context.Context, lease queue.Lease, repo string
 		if err != nil {
 			return "blocked", "budget_or_state_conflict"
 		}
-		attempt := TaskAttempt{Task: task, Ordinal: ordinal}
+		attempt := TaskAttempt{Task: task, Ordinal: ordinal, Model: job.Plan.Model}
+		if job.Plan.LiveExecution {
+			attempt.Meter = &RequestMeter{
+				Reserve: func(c context.Context, tokens, spend int64, source string) (int64, error) {
+					return s.Store.ReserveModelRequest(c, lease, task.ID, ordinal, tokens, spend, source)
+				},
+				Settle: func(c context.Context, id int64, state string, input, output, spend int64) error {
+					return s.Store.SettleModelRequest(c, lease, id, state, input, output, spend)
+				},
+			}
+		}
 		if ordinal > 1 {
 			logs, err := s.Store.Logs(ctx, job.ID)
 			if err != nil {
@@ -240,7 +251,7 @@ func (s *Scheduler) runTasks(ctx context.Context, lease queue.Lease, repo string
 		s.emit(Event{JobID: lease.Job.ID, Generation: lease.Generation, TaskID: task.ID, Type: "task_result", Detail: outcome.Class, ExitCode: &outcome.ExitCode})
 		switch outcome.Class {
 		case "success":
-			if !job.Plan.VerifiedSimulation {
+			if !job.Plan.RequiresVerification() {
 				if err := s.Store.TaskSucceeded(ctx, lease, task.ID, ordinal); err != nil {
 					return "blocked", "worker_state_conflict"
 				}
@@ -277,7 +288,7 @@ func (s *Scheduler) runTasks(ctx context.Context, lease queue.Lease, repo string
 			emit(task.ID, "verified_checkpoint", evidence.commit)
 		case "transient", "rate_limit", "idle_timeout":
 			return "retry_wait", outcome.Class
-		case "policy_blocked", "ambiguous":
+		case "policy_blocked", "ambiguous", "authentication_failed", "model_unavailable", "budget_exhausted", "usage_unknown", "malformed_event", "configuration_failed":
 			return "blocked", outcome.Class
 		case "interrupted":
 			return "retry_wait", "interrupted"

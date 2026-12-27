@@ -31,6 +31,8 @@ type TaskAttempt struct {
 	Ordinal        int
 	Previous       *queue.AttemptRecord
 	PreviousChecks []queue.CheckResult
+	Model          string
+	Meter          *RequestMeter
 }
 type Executor interface {
 	Execute(context.Context, string, TaskAttempt, func(string)) Result

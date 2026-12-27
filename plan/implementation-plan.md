@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: Phase 4 native guarded implementation loop, verified checkpoints and proof implemented for deterministic simulations; Phase 5 real model routing and OpenCode adapter is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
+Status: Phase 5 native OpenCode execution verified on an included free model with a zero-spend proof. Phase 6 operator dashboard is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
 
 ## 1. Foundation and provenance
 
@@ -69,13 +69,13 @@ Status: Phase 4 native guarded implementation loop, verified checkpoints and pro
 
 **Verification:** Adapter fixture tests pass; operator-authorized synthetic live run delivers the same evidence contract.
 
-- [ ] Implement common executor interface with probe, execution event stream, cancellation and error classification.
-- [ ] Add OpenCode invocation using the pinned CLI and a validated provider/model configuration, structured JSON parsing, deadline and subprocess group termination.
-- [ ] Enforce worker-only scoped credential injection, explicit approved model and permission allow/deny policy; prevent secret output and external publishing.
-- [ ] Account for available usage/cost metrics; enforce request/step, wall-time and configured usage/spend caps; block on unknown metrics where strict limit requires them.
-- [ ] Add malformed event, unavailable model, auth failure, rate-limit, idle timeout, denial and unknown-usage tests.
-- [ ] Run an approved live smoke on a disposable repository with operator-selected provider and cap; document exact results.
-- [ ] If Dex provenance gate is satisfied, add bring-your-own Dex adapter invoking verified commands and evidence mapping under the same contract. Otherwise document the optional adapter as deferred and keep OpenCode core usable.
+- [x] Implement common executor interface with probe, execution event stream, cancellation and error classification.
+- [x] Add OpenCode invocation using the pinned CLI and a validated provider/model configuration, structured JSON parsing, deadline and subprocess group termination.
+- [x] Enforce worker-only scoped credential injection, explicit approved model and permission allow/deny policy; prevent secret output and external publishing.
+- [x] Account for available usage/cost metrics; enforce request/step, wall-time and configured usage/spend caps; block on unknown metrics where strict limit requires them.
+- [x] Add malformed event, unavailable model, auth failure, rate-limit, idle timeout, denial and unknown-usage tests.
+- [x] Run an approved live smoke on a disposable repository with operator-selected provider and cap; document exact results.
+- [x] Defer the optional Dex adapter pending V2 compatibility; the native Forge workflow is usable independently.
 
 ## 6. Operator dashboard
 

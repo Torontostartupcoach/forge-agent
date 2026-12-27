@@ -14,7 +14,7 @@ import (
 	"github.com/Torontostartupcoach/forge-agent/internal/worker"
 )
 
-func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.Config) error {
+func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.Config, lookup config.Lookup) error {
 	// Validate command shape before touching persistent state.
 	switch args[0] {
 	case "repo":
@@ -42,8 +42,8 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 			return fmt.Errorf("%w: usage: forge artifact <job-id> <sha256>", queue.ErrInvalid)
 		}
 	case "serve":
-		if len(args) != 1 && !(len(args) == 2 && args[1] == "--fake") {
-			return fmt.Errorf("%w: usage: forge serve [--fake]", queue.ErrInvalid)
+		if len(args) != 1 && !(len(args) == 2 && (args[1] == "--fake" || args[1] == "--opencode")) {
+			return fmt.Errorf("%w: usage: forge serve [--fake|--opencode]", queue.ErrInvalid)
 		}
 	}
 	store, err := queue.Open(ctx, cfg.DataDir)
@@ -142,6 +142,20 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 		}
 		return encode(job)
 	case "serve":
+		var executor worker.Executor
+		liveModel := ""
+		if len(args) == 2 {
+			if args[1] == "--fake" {
+				executor = worker.Fake{}
+			} else {
+				adapter, err := worker.NewOpenCode(ctx, cfg, lookup)
+				if err != nil {
+					return fmt.Errorf("%w: %s", queue.ErrInvalid, err.Error())
+				}
+				executor = adapter
+				liveModel = cfg.Model
+			}
+		}
 		token, err := operator.Token(cfg.DataDir)
 		if err != nil {
 			return err
@@ -153,7 +167,7 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 			fmt.Fprintf(out, "Forge API listening on http://%s (operator.token stored in data directory)\n", address)
 			if len(args) == 2 {
 				schedulerDone = make(chan error, 1)
-				scheduler := worker.Scheduler{Store: store, DataDir: cfg.DataDir, Lanes: cfg.WorkerCount, Executor: worker.Fake{}, Emit: func(event worker.Event) { _ = json.NewEncoder(out).Encode(event) }}
+				scheduler := worker.Scheduler{Store: store, DataDir: cfg.DataDir, Lanes: cfg.WorkerCount, Executor: executor, LiveModel: liveModel, Emit: func(event worker.Event) { _ = json.NewEncoder(out).Encode(event) }}
 				go func() { schedulerDone <- scheduler.Run(serveCtx); cancel() }()
 			}
 		})

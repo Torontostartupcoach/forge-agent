@@ -72,6 +72,10 @@ func (s *Store) SetPaused(ctx context.Context, paused bool) error {
 // Claim atomically selects eligible simulation work, reserves one lane and
 // transitions to preparing. A single controller owns the configured lane count.
 func (s *Store) Claim(ctx context.Context, worker Worker, cap int, ttl time.Duration) (Lease, error) {
+	return s.ClaimMode(ctx, worker, cap, ttl, "")
+}
+
+func (s *Store) ClaimMode(ctx context.Context, worker Worker, cap int, ttl time.Duration, model string) (Lease, error) {
 	if cap < 1 || ttl <= 0 {
 		return Lease{}, invalid("invalid lane cap or lease duration")
 	}
@@ -97,9 +101,9 @@ func (s *Store) Claim(ctx context.Context, worker Worker, cap int, ttl time.Dura
 	at := now()
 	job, err := scanJob(tx.QueryRowContext(ctx, jobSelect+` JOIN repositories r ON r.id=j.repository_id
       WHERE j.state IN ('queued','retry_wait') AND j.scheduled_at<=? AND r.enabled=1
-        AND json_extract(p.body_json,'$.simulation')=1
+        AND ((?='' AND json_extract(p.body_json,'$.simulation')=1) OR (?!='' AND json_extract(p.body_json,'$.live_execution')=1 AND json_extract(p.body_json,'$.model')=?))
         AND NOT EXISTS (SELECT 1 FROM leases l WHERE l.repository_id=j.repository_id AND l.released_at IS NULL)
-      ORDER BY j.priority DESC,j.scheduled_at,j.created_at,j.id LIMIT 1`, at))
+      ORDER BY j.priority DESC,j.scheduled_at,j.created_at,j.id LIMIT 1`, at, model, model, model))
 	if errors.Is(err, ErrNotFound) {
 		return Lease{}, ErrNoJob
 	}
@@ -113,10 +117,10 @@ func (s *Store) Claim(ctx context.Context, worker Worker, cap int, ttl time.Dura
 	if _, err := tx.ExecContext(ctx, "INSERT INTO leases(repository_id,job_id,worker_id,generation,heartbeat_at,expires_at) VALUES(?,?,?,?,?,?)", job.RepositoryID, job.ID, worker.ID, generation, at, timestamp(time.Now().Add(ttl))); err != nil {
 		return Lease{}, err
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE jobs SET state='preparing',reason='worker claimed simulation',updated_at=?,started_at=CASE WHEN started_at='' THEN ? ELSE started_at END WHERE id=?", at, at, job.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE jobs SET state='preparing',reason='worker claimed approved job',updated_at=?,started_at=CASE WHEN started_at='' THEN ? ELSE started_at END WHERE id=?", at, at, job.ID); err != nil {
 		return Lease{}, err
 	}
-	if err := event(ctx, tx, job.ID, job.State, "preparing", "worker claimed simulation", at); err != nil {
+	if err := event(ctx, tx, job.ID, job.State, "preparing", "worker claimed approved job", at); err != nil {
 		return Lease{}, err
 	}
 	job, err = scanJob(tx.QueryRowContext(ctx, jobSelect+" WHERE j.id=?", job.ID))
@@ -237,7 +241,7 @@ func (s *Store) TaskSucceeded(ctx context.Context, lease Lease, taskID string, o
 	if err != nil {
 		return err
 	}
-	if job.Plan.VerifiedSimulation || job.State != "running" || job.CurrentTask >= len(job.Plan.Tasks) || job.Plan.Tasks[job.CurrentTask].ID != taskID {
+	if job.Plan.RequiresVerification() || job.State != "running" || job.CurrentTask >= len(job.Plan.Tasks) || job.Plan.Tasks[job.CurrentTask].ID != taskID {
 		return fmt.Errorf("%w: task state changed", ErrConflict)
 	}
 	at := now()
@@ -279,13 +283,23 @@ func (s *Store) Finish(ctx context.Context, lease Lease, target, classification 
 		target = "cancelled"
 		classification = "cancelled"
 	}
+	if job.Plan.LiveExecution {
+		usage, err := usageTotals(ctx, tx, job.ID)
+		if err != nil {
+			return err
+		}
+		if !usage.Known && target != "cancelled" && classification != "lease_expired" && classification != "budget_exhausted" {
+			target = "blocked"
+			classification = "usage_unknown"
+		}
+	}
 	switch target {
 	case "completed":
-		if job.State != "running" || !job.Plan.Simulation || job.CurrentTask != len(job.Plan.Tasks) {
+		if job.State != "running" || (!job.Plan.Simulation && !job.Plan.LiveExecution) || job.CurrentTask != len(job.Plan.Tasks) {
 			return fmt.Errorf("%w: simulation tasks incomplete", ErrConflict)
 		}
 	case "retry_wait", "blocked", "failed", "cancelled":
-		if target == "retry_wait" && (!transitions[job.State][target] || (job.AttemptCount >= job.Plan.Budget.MaxRequests && !(job.Plan.VerifiedSimulation && job.CurrentTask == len(job.Plan.Tasks)))) {
+		if target == "retry_wait" && (!transitions[job.State][target] || (job.AttemptCount >= job.Plan.Budget.MaxRequests && !(job.Plan.RequiresVerification() && job.CurrentTask == len(job.Plan.Tasks)))) {
 			target = "blocked"
 			classification = "budget_exhausted"
 		}
@@ -294,7 +308,7 @@ func (s *Store) Finish(ctx context.Context, lease Lease, target, classification 
 	}
 	if target == "retry_wait" {
 		var ordinal int
-		if job.CurrentTask >= len(job.Plan.Tasks) && !job.Plan.VerifiedSimulation {
+		if job.CurrentTask >= len(job.Plan.Tasks) && !job.Plan.RequiresVerification() {
 			target = "blocked"
 			classification = "budget_exhausted"
 		} else if job.CurrentTask < len(job.Plan.Tasks) {
@@ -308,7 +322,9 @@ func (s *Store) Finish(ctx context.Context, lease Lease, target, classification 
 	}
 	reason := classification
 	if target == "completed" {
-		if job.Plan.VerifiedSimulation {
+		if job.Plan.LiveExecution {
+			reason = "live implementation verified; proof recorded"
+		} else if job.Plan.RequiresVerification() {
 			reason = "verified simulation completed; proof recorded"
 		} else {
 			reason = "simulation completed; no model or verification commands executed"
@@ -318,7 +334,7 @@ func (s *Store) Finish(ctx context.Context, lease Lease, target, classification 
 	if _, err := tx.ExecContext(ctx, "UPDATE attempts SET ended_at=?,classification=? WHERE job_id=? AND ended_at IS NULL", at, reason, job.ID); err != nil {
 		return err
 	}
-	if job.Plan.VerifiedSimulation && (target == "completed" || target == "blocked" || target == "failed" || target == "cancelled") {
+	if job.Plan.RequiresVerification() && (target == "completed" || target == "blocked" || target == "failed" || target == "cancelled") {
 		proofJob := job
 		proofJob.State = target
 		proofJob.Reason = reason
@@ -462,7 +478,7 @@ func (s *Store) Recover(ctx context.Context, id string, confirmed bool) (Job, er
 	if err != nil {
 		return Job{}, err
 	}
-	if job.State != "blocked" || job.ErrorClass != "lease_expired" || !job.Plan.Simulation {
+	if job.State != "blocked" || job.ErrorClass != "lease_expired" || (!job.Plan.Simulation && !job.Plan.LiveExecution) {
 		return Job{}, fmt.Errorf("%w: job is not eligible for expired lease recovery", ErrConflict)
 	}
 	at := now()

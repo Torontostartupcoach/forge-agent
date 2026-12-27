@@ -4,7 +4,7 @@ Phase 4 connects Forge's native task loop to independent verification, bounded r
 
 ## Run a verified simulation
 
-Use the [repository and queue guide](QUEUE.md) to register a clean, trusted synthetic Git repository. A plan must explicitly opt into both simulation and verified simulation. Old Phase 3 simulation approvals keep their original no-command behavior, and ordinary non-simulation jobs remain queued.
+Use the [repository and queue guide](QUEUE.md) to register a clean, trusted synthetic Git repository. A plan must explicitly opt into both simulation and verified simulation. Old Phase 3 simulation approvals keep their original no-command behavior, and ordinary plans require explicit [live execution approval](OPENCODE.md) to run with OpenCode.
 
 Save a submission resembling this example, replacing the repository ID and base SHA with actual values:
 
@@ -50,7 +50,7 @@ FORGE_WORKER_COUNT=2 ./.forge/bin/forge serve --fake
 
 Each fixture write names a safe relative file path and the exact approved contents. Optional first_content applies on the first attempt only, making a deterministic failed check repairable on the next attempt. The scheduler verifies each group before advancing. During the final group, Forge re-runs all approved checks against the final candidate, catching a regression in earlier work. It stages the candidate before verification, ensures the staged tree, working tree and HEAD remain consistent, and commits only a successful candidate. Verification commands run as explicitly approved argument vectors within the dedicated checkout, with scrubbed credentials, an isolated HOME, a 30-second check timeout, bounded output and process-group termination.
 
-**Trust boundary:** run verified simulations only against trusted disposable or purpose-built test repositories and commands. Local commands run with the Forge process's OS privileges; environment scrubbing and path validation do not constitute full OS sandboxing. Do not place credentials in plan content or commands. The real-model adapter and containerized execution are subsequent phases.
+**Trust boundary:** run verified simulations only against trusted disposable or purpose-built test repositories and commands. Local commands run with the Forge process's OS privileges; environment scrubbing and path validation do not constitute full OS sandboxing. Do not place credentials in plan content or commands. The real-model adapter uses these same verification gates. Containerized execution is a subsequent phase.
 
 ## Repair and restart
 
@@ -83,4 +83,4 @@ All remain protected by the local operator credential. The proof response includ
 
 ## Verification
 
-`./scripts/verify.sh` and `go test -race ./...` use disposable Git and SQLite fixtures to test real passing checks, false success claims, repair of a failing check, final cross-task regression, cursor/checkpoint restoration after controller restart, redaction and output caps, tampered artifacts and rejected invalid proof. The verified simulation allows up to 256 approved commands in a plan to keep the final verification sweep bounded. Phase 5 will replace the fixture executor with the supported model adapter while keeping these native proof gates.
+`./scripts/verify.sh` and `go test -race ./...` use disposable Git and SQLite fixtures to test real passing checks, false success claims, repair of a failing check, final cross-task regression, cursor/checkpoint restoration after controller restart, redaction and output caps, tampered artifacts and rejected invalid proof. The verified simulation allows up to 256 approved commands in a plan to keep the final verification sweep bounded. Phase 5 adds the supported [OpenCode adapter](OPENCODE.md) using these native proof gates and durable model usage accounting.
