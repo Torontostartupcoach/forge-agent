@@ -1,0 +1,13 @@
+{{define "new"}}<section class="heading"><div><h1>Submit approved work</h1><p>Register a trusted repository, then enqueue an immutable approved plan.</p></div><a class="secondary" href="/dashboard/">Back to queue</a></section>{{if .Notice}}<div class="queue-banner"><div><strong>Repository registered</strong><p>Use this ID in your approved plan.</p><code>{{.Notice}}</code></div></div>{{end}}<section class="panel info"><h2>Register a repository</h2><p class="subtle">Enter a local absolute Git path or public HTTPS repository, an approved ref and exact model allowlist.</p><form method="post" action="/dashboard/repositories"><input type="hidden" name="csrf" value="{{.CSRF}}"><label for="repository">Repository JSON</label><textarea id="repository" name="repository" rows="6" spellcheck="false" required placeholder='{"source":"/absolute/path/to/repo","ref":"refs/heads/main","models":["opencode/deepseek-v4.1-flash-free"]}'></textarea><label class="confirmation"><input type="checkbox" name="confirm" value="yes" required> I approve this repository, ref and model allowlist.</label><button type="submit" class="secondary">Register repository</button></form></section><section class="panel info"><h2>Enqueue a plan</h2><p class="subtle">Paste the complete plan JSON, including the repository ID, full base SHA, exact model, explicit approval, budget and independent verification commands. For included free models use a zero-spend cap.</p><form method="post" action="/dashboard/new"><input type="hidden" name="csrf" value="{{.CSRF}}"><label for="plan">Approved plan JSON</label><textarea name="plan" id="plan" rows="21" spellcheck="false" required placeholder='{
+  "idempotency_key": "example-001",
+  "priority": 0,
+  "plan": {
+    "repository_id": "…",
+    "base_sha": "…",
+    "approved": true,
+    "live_execution": true,
+    "model": "opencode/deepseek-v4.1-flash-free",
+    "budget": {"max_attempts": 2, "max_requests": 6, "max_tokens": 1000000, "max_spend_micros": 0, "max_seconds": 150},
+    "tasks": [{"id": "fix-test", "instructions": "Fix the failing test.", "verify": [["go", "test", "./..."]]}]
+  }
+}'></textarea><label class="confirmation"><input type="checkbox" name="confirm" value="yes" required> I approve this exact plan, commands, model and budget.</label><button type="submit" class="primary">Submit approved plan</button></form></section>{{end}}

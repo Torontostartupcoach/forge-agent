@@ -2,7 +2,7 @@
 
 Forge Phase 2 persists the repository registry, immutable approved plans, job state and audit events in SQLite. It uses the pure-Go SQLite driver modernc.org/sqlite v1.64.0, with foreign keys, WAL, a busy timeout and immediate write transactions. The first migration also creates lease, attempt and proof metadata tables for the worker phases. There is a unique active lease constraint per canonical repository and per job.
 
-Build Forge using the README. Run commands from the repository checkout, or set `FORGE_DATA_DIR` to one dedicated durable directory. It defaults to `./data`. The database is `forge.sqlite`; SQLite may also create WAL and shared-memory sidecars. Keep all files together, use a SQLite-aware backup, and stop the API before copying a database directory. Local CLI commands operate through the same services as the authenticated API.
+Build Forge using the README. The [operator dashboard](DASHBOARD.md) provides the same approved intake, queue controls and read-only evidence access in a browser. Run commands from the repository checkout, or set `FORGE_DATA_DIR` to one dedicated durable directory. It defaults to `./data`. The database is `forge.sqlite`; SQLite may also create WAL and shared-memory sidecars. Keep all files together, use a SQLite-aware backup, and stop the API before copying a database directory. Local CLI commands operate through the same services as the authenticated API.
 
 ## Register a repository
 

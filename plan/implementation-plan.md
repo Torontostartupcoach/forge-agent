@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: Phase 5 native OpenCode execution verified on an included free model with a zero-spend proof. Phase 6 operator dashboard is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
+Status: Phase 6 authenticated operator dashboard implemented and tested with the native worker loop. Phase 7 Docker deployment and restart persistence is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
 
 ## 1. Foundation and provenance
 
@@ -85,11 +85,11 @@ Status: Phase 5 native OpenCode execution verified on an included free model wit
 
 **Verification:** UI/API tests cover active and blocked states, controls, authentication, keyboard access and artifact downloads.
 
-- [ ] Add local server-rendered dashboard with queue list, filters, repo/model and current task, time, budget/usage and error state.
-- [ ] Add job detail with redacted logs, checkpoint/attempt history, check results, proof download and clear missing-data states.
-- [ ] Add submit, pause/resume, cancel and retry-eligible controls, reusing API rules and explicit confirmation for state-changing operations.
-- [ ] Validate authenticated requests, operator auth failures, log streaming/reconnection, and unauthorized artifact access.
-- [ ] Add synthetic browser smoke for submit-to-complete and blocked-job flow.
+- [x] Add local server-rendered dashboard with queue list, filters, repo/model and current task, time, budget/usage and error state.
+- [x] Add job detail with redacted logs, checkpoint/attempt history, check results, proof download and clear missing-data states.
+- [x] Add submit, pause/resume, cancel and retry-eligible controls, reusing API rules and explicit confirmation for state-changing operations.
+- [x] Validate authenticated requests, operator auth failures, live log polling and reconnection, and unauthorized artifact access.
+- [x] Add synthetic browser smoke for submit-to-complete and blocked-job flow.
 
 ## 7. Docker deployment and restart persistence
 

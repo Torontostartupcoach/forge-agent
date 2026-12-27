@@ -39,6 +39,7 @@ func Decode(reader io.Reader, target any) error {
 
 func Handler(store *queue.Store, token string) http.Handler {
 	mux := http.NewServeMux()
+	dashboard := Dashboard(store, token)
 	mux.HandleFunc("POST /v1/repositories", func(w http.ResponseWriter, r *http.Request) {
 		var request queue.RegisterRequest
 		if err := Decode(r.Body, &request); err != nil {
@@ -115,6 +116,18 @@ func Handler(store *queue.Store, token string) http.Handler {
 		respond(w, map[string]string{"status": "ok"}, nil)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, dashboardRoot, http.StatusSeeOther)
+			return
+		}
+		if r.URL.Path == "/dashboard" {
+			http.Redirect(w, r, dashboardRoot, http.StatusSeeOther)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, dashboardRoot) {
+			dashboard.ServeHTTP(w, r)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
