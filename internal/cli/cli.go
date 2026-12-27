@@ -26,6 +26,9 @@ Usage:
   forge submit <plan.json>
   forge jobs list
   forge status <job-id>
+  forge logs <job-id>
+  forge proof <job-id>
+  forge artifact <job-id> <sha256>
   forge jobs cancel <job-id>
   forge jobs recover <job-id> --confirm-stopped
   forge queue pause|resume|status
@@ -88,7 +91,7 @@ func Run(ctx context.Context, args []string, output, errorOutput io.Writer, look
 		if !report.Ready {
 			return 1
 		}
-	case "repo", "submit", "jobs", "status", "serve", "queue":
+	case "repo", "submit", "jobs", "status", "serve", "queue", "logs", "proof", "artifact":
 		cfg, err := config.Load(lookup)
 		if err != nil {
 			return fail("invalid_config", err.Error(), 2)

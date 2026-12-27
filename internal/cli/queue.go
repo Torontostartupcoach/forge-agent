@@ -33,9 +33,13 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 		if len(args) != 2 || (args[1] != "pause" && args[1] != "resume" && args[1] != "status") {
 			return fmt.Errorf("%w: usage: forge queue pause|resume|status", queue.ErrInvalid)
 		}
-	case "status":
+	case "status", "logs", "proof":
 		if len(args) != 2 {
-			return fmt.Errorf("%w: usage: forge status <job-id>", queue.ErrInvalid)
+			return fmt.Errorf("%w: usage: forge status|logs|proof <job-id>", queue.ErrInvalid)
+		}
+	case "artifact":
+		if len(args) != 3 {
+			return fmt.Errorf("%w: usage: forge artifact <job-id> <sha256>", queue.ErrInvalid)
 		}
 	case "serve":
 		if len(args) != 1 && !(len(args) == 2 && args[1] == "--fake") {
@@ -112,6 +116,25 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 			return err
 		}
 		return encode(map[string]bool{"paused": paused})
+	case "logs":
+		logs, err := store.Logs(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		return encode(logs)
+	case "proof":
+		proof, err := store.Proof(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		return encode(proof)
+	case "artifact":
+		data, err := store.Artifact(ctx, args[1], args[2])
+		if err != nil {
+			return err
+		}
+		_, err = out.Write(data)
+		return err
 	case "status":
 		job, err := store.Job(ctx, args[1])
 		if err != nil {

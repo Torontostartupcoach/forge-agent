@@ -65,6 +65,24 @@ func Handler(store *queue.Store, token string) http.Handler {
 		job, err := store.Job(r.Context(), r.PathValue("id"))
 		respond(w, job, err)
 	})
+	mux.HandleFunc("GET /v1/jobs/{id}/logs", func(w http.ResponseWriter, r *http.Request) {
+		logs, err := store.Logs(r.Context(), r.PathValue("id"))
+		respond(w, logs, err)
+	})
+	mux.HandleFunc("GET /v1/jobs/{id}/proof", func(w http.ResponseWriter, r *http.Request) {
+		proof, err := store.Proof(r.Context(), r.PathValue("id"))
+		respond(w, proof, err)
+	})
+	mux.HandleFunc("GET /v1/jobs/{id}/artifacts/{digest}", func(w http.ResponseWriter, r *http.Request) {
+		data, err := store.Artifact(r.Context(), r.PathValue("id"), r.PathValue("digest"))
+		if err != nil {
+			respond(w, nil, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(data)
+	})
 	mux.HandleFunc("GET /v1/queue", func(w http.ResponseWriter, r *http.Request) {
 		paused, err := store.QueuePaused(r.Context())
 		respond(w, map[string]bool{"paused": paused}, err)

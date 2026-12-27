@@ -1,6 +1,6 @@
 # Forge contributor and executor instructions
 
-Forge is a self-hosted, 24/7 coding job runner. Phases 1–3 provide the CLI, verified toolchain, durable approved queue and native simulation workers.
+Forge is a self-hosted, 24/7 coding job runner. Phases 1–4 provide the CLI, verified toolchain, durable approved queue, native workers and guarded verified-simulation proof.
 
 ## Read first
 

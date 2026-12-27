@@ -79,7 +79,7 @@ Default bind: 127.0.0.1:8090. On first startup, Forge creates a random operator 
 | GET | /v1/jobs |
 | GET | /v1/jobs/{id} |
 
-The POST endpoints accept the same JSON objects as the CLI. Responses are JSON, with 400 for invalid input, 401 for missing/incorrect authentication, 404 for unknown IDs and 409 for conflicting approval/idempotency. Request bodies are bounded to 1 MiB, unknown fields rejected and errors avoid echoing confidential input. Forge's server is a single-operator loopback service. CLI access requires local access to the data directory. Phase 3 adds authenticated queue controls and an explicitly enabled simulation scheduler. See [native workers and recovery](WORKERS.md) for the controls and safety boundary.
+The POST endpoints accept the same JSON objects as the CLI. Responses are JSON, with 400 for invalid input, 401 for missing/incorrect authentication, 404 for unknown IDs and 409 for conflicting approval/idempotency. Request bodies are bounded to 1 MiB, unknown fields rejected and errors avoid echoing confidential input. Forge's server is a single-operator loopback service. CLI access requires local access to the data directory. Phase 3 adds authenticated queue controls and an explicitly enabled simulation scheduler. See [native workers and recovery](WORKERS.md) and [Phase 4 proof](VERIFICATION.md) for verified simulation approval, evidence retrieval and safety boundaries.
 
 ## Verification
 

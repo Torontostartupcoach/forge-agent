@@ -22,7 +22,7 @@ flowchart LR
 
 **Executors:** a common interface with a fake adapter for tests and an OpenCode adapter for the first real workflow. The optional Dex adapter uses the operator-installed executable only after provenance and compatibility are established. Do not copy or distribute the historical binary.
 
-**Verification:** run operator-approved commands independently of the model's claim of success. Export redacted logs, check exit codes, collect diff, commit, and an evidence manifest referenced by a proof packet. Independent verification can be integrated later as an optional capability.
+**Verification:** [Phase 4](../docs/VERIFICATION.md) implements an explicit verified simulation approval, independent command checks, bounded repair, Git checkpoint packs, redacted evidence and atomic terminal proof. Run operator-approved commands independently of the model's claim of success. Export redacted logs, check exit codes, collect diff, commit, and an evidence manifest referenced by a proof packet. Independent verification can be integrated later as an optional capability.
 
 ## Job state and persistence
 

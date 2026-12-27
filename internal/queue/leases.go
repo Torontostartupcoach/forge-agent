@@ -237,7 +237,7 @@ func (s *Store) TaskSucceeded(ctx context.Context, lease Lease, taskID string, o
 	if err != nil {
 		return err
 	}
-	if job.State != "running" || job.CurrentTask >= len(job.Plan.Tasks) || job.Plan.Tasks[job.CurrentTask].ID != taskID {
+	if job.Plan.VerifiedSimulation || job.State != "running" || job.CurrentTask >= len(job.Plan.Tasks) || job.Plan.Tasks[job.CurrentTask].ID != taskID {
 		return fmt.Errorf("%w: task state changed", ErrConflict)
 	}
 	at := now()
@@ -285,7 +285,7 @@ func (s *Store) Finish(ctx context.Context, lease Lease, target, classification 
 			return fmt.Errorf("%w: simulation tasks incomplete", ErrConflict)
 		}
 	case "retry_wait", "blocked", "failed", "cancelled":
-		if target == "retry_wait" && (!transitions[job.State][target] || job.AttemptCount >= job.Plan.Budget.MaxRequests) {
+		if target == "retry_wait" && (!transitions[job.State][target] || (job.AttemptCount >= job.Plan.Budget.MaxRequests && !(job.Plan.VerifiedSimulation && job.CurrentTask == len(job.Plan.Tasks)))) {
 			target = "blocked"
 			classification = "budget_exhausted"
 		}
@@ -294,23 +294,65 @@ func (s *Store) Finish(ctx context.Context, lease Lease, target, classification 
 	}
 	if target == "retry_wait" {
 		var ordinal int
-		if job.CurrentTask >= len(job.Plan.Tasks) {
+		if job.CurrentTask >= len(job.Plan.Tasks) && !job.Plan.VerifiedSimulation {
 			target = "blocked"
 			classification = "budget_exhausted"
-		} else if err := tx.QueryRowContext(ctx, "SELECT coalesce(max(ordinal),0) FROM attempts WHERE job_id=? AND task_id=?", job.ID, job.Plan.Tasks[job.CurrentTask].ID).Scan(&ordinal); err != nil {
-			return err
-		} else if ordinal >= job.Plan.Budget.MaxAttempts {
-			target = "blocked"
-			classification = "budget_exhausted"
+		} else if job.CurrentTask < len(job.Plan.Tasks) {
+			if err := tx.QueryRowContext(ctx, "SELECT coalesce(max(ordinal),0) FROM attempts WHERE job_id=? AND task_id=?", job.ID, job.Plan.Tasks[job.CurrentTask].ID).Scan(&ordinal); err != nil {
+				return err
+			} else if ordinal >= job.Plan.Budget.MaxAttempts {
+				target = "blocked"
+				classification = "budget_exhausted"
+			}
 		}
 	}
 	reason := classification
 	if target == "completed" {
-		reason = "simulation completed; no model or verification commands executed"
+		if job.Plan.VerifiedSimulation {
+			reason = "verified simulation completed; proof recorded"
+		} else {
+			reason = "simulation completed; no model or verification commands executed"
+		}
 		classification = ""
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE attempts SET ended_at=?,classification=? WHERE job_id=? AND ended_at IS NULL", at, reason, job.ID); err != nil {
 		return err
+	}
+	if job.Plan.VerifiedSimulation && (target == "completed" || target == "blocked" || target == "failed" || target == "cancelled") {
+		proofJob := job
+		proofJob.State = target
+		proofJob.Reason = reason
+		packet, proofErr := s.packet(ctx, tx, proofJob, target == "completed")
+		if target == "completed" && expiry <= now() {
+			target = "blocked"
+			classification = "lease_expired"
+			reason = "lease expired during proof verification"
+		} else if proofErr != nil && target == "completed" {
+			target = "blocked"
+			classification = "invalid_evidence"
+			reason = "final proof verification failed"
+		} else if proofErr == nil {
+			body, err := json.Marshal(packet)
+			if err != nil {
+				return err
+			}
+			digest, err := s.putArtifact(job.ID, body)
+			if err != nil {
+				return err
+			}
+			path, err := s.artifactPath(job.ID, digest)
+			if err != nil {
+				return err
+			}
+			refs, err := json.Marshal(packet.Evidence)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO proofs(job_id,base_sha,result_sha,artifact_path,artifact_hash,checks_json,created_at) VALUES(?,?,?,?,?,?,?)
+              ON CONFLICT(job_id) DO UPDATE SET result_sha=excluded.result_sha,artifact_path=excluded.artifact_path,artifact_hash=excluded.artifact_hash,checks_json=excluded.checks_json,created_at=excluded.created_at`, job.ID, job.BaseSHA, packet.ResultSHA, path, digest, string(refs), at); err != nil {
+				return err
+			}
+		}
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE jobs SET state=?,reason=?,error_class=?,updated_at=?,scheduled_at=? WHERE id=?", target, reason, classification, at, timestamp(time.Now().Add(backoff)), job.ID); err != nil {
 		return err
@@ -391,6 +433,9 @@ func (s *Store) Cancel(ctx context.Context, id string) (Job, error) {
 		return Job{}, fmt.Errorf("%w: job is terminal", ErrConflict)
 	}
 	at := now()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM proofs WHERE job_id=?", id); err != nil {
+		return Job{}, err
+	}
 	if _, err := tx.ExecContext(ctx, "UPDATE jobs SET state=?,reason='operator cancellation',updated_at=? WHERE id=?", target, at, id); err != nil {
 		return Job{}, err
 	}
@@ -425,6 +470,9 @@ func (s *Store) Recover(ctx context.Context, id string, confirmed bool) (Job, er
 		return Job{}, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE leases SET released_at=? WHERE job_id=? AND released_at IS NULL", at, id); err != nil {
+		return Job{}, err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM proofs WHERE job_id=?", id); err != nil {
 		return Job{}, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE jobs SET state='queued',reason='operator confirmed prior worker stopped',updated_at=?,scheduled_at=?,error_class='' WHERE id=?", at, at, id); err != nil {

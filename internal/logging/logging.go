@@ -12,6 +12,8 @@ import (
 const masked = "[REDACTED]"
 
 var sensitivePatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)((?:["\x27]?(?:api[_-]?key|token|password|secret|authorization)["\x27]?)\s*[:=]\s*")(?:\\.|[^"\\])*"`),
+	regexp.MustCompile(`(?i)((?:["']?(?:api[_-]?key|token|password|secret|authorization)["']?)\s*[:=]\s*')[^']*'`),
 	regexp.MustCompile(`(?i)(bearer\s+)[^\s,;]+`),
 	regexp.MustCompile(`(?i)([?&](?:api[_-]?key|token|secret|password|access_token)=)[^&\s#]+`),
 	regexp.MustCompile(`(?i)(https?://)[^/@\s:]+:[^/@\s]+@`),

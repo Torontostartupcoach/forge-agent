@@ -81,7 +81,7 @@ type observedExecutor struct {
 	simultaneous, overlap bool
 }
 
-func (o *observedExecutor) Execute(ctx context.Context, repo string, task queue.Task, ordinal int, emit func(string)) Result {
+func (o *observedExecutor) Execute(ctx context.Context, repo string, attempt TaskAttempt, emit func(string)) Result {
 	job := filepath.Base(filepath.Dir(filepath.Dir(repo)))
 	o.mu.Lock()
 	o.active[job] = true
@@ -93,7 +93,7 @@ func (o *observedExecutor) Execute(ctx context.Context, repo string, task queue.
 	}
 	o.mu.Unlock()
 	defer func() { o.mu.Lock(); delete(o.active, job); o.mu.Unlock() }()
-	return (Fake{}).Execute(ctx, repo, task, ordinal, emit)
+	return (Fake{}).Execute(ctx, repo, attempt, emit)
 }
 
 func TestSchedulerParallelRetryCancelAndNativeTasks(t *testing.T) {

@@ -163,6 +163,12 @@ func (s *Scheduler) execute(parent context.Context, lease queue.Lease) error {
 	backoff := time.Duration(0)
 	repo, err := checkout(ctx, s.DataDir, lease)
 	if err == nil {
+		err = restoreCheckpoint(ctx, s.Store, repo, lease.Job)
+		if err != nil {
+			classification = "invalid_checkpoint"
+		}
+	}
+	if err == nil {
 		err = s.Store.MarkRunning(ctx, lease)
 		if err == nil {
 			target, classification = s.runTasks(ctx, lease, repo, emit)
@@ -203,22 +209,76 @@ func (s *Scheduler) execute(parent context.Context, lease queue.Lease) error {
 }
 
 func (s *Scheduler) runTasks(ctx context.Context, lease queue.Lease, repo string, emit func(string, string, string)) (string, string) {
-	for i := lease.Job.CurrentTask; i < len(lease.Job.Plan.Tasks); i++ {
+	job := lease.Job
+	for i := job.CurrentTask; i < len(job.Plan.Tasks); i++ {
 		task, ordinal, err := s.Store.BeginTask(ctx, lease)
 		if err != nil {
 			return "blocked", "budget_or_state_conflict"
 		}
-		outcome := s.Executor.Execute(ctx, repo, task, ordinal, func(kind string) { emit(task.ID, kind, "") })
+		attempt := TaskAttempt{Task: task, Ordinal: ordinal}
+		if ordinal > 1 {
+			logs, err := s.Store.Logs(ctx, job.ID)
+			if err != nil {
+				return "blocked", "invalid_repair_evidence"
+			}
+			for _, previous := range logs.Attempts {
+				if previous.TaskID == task.ID && previous.Ordinal == ordinal-1 {
+					record := previous
+					attempt.Previous = &record
+				}
+			}
+			for _, previous := range logs.Evidence {
+				if previous.TaskID == task.ID && previous.Ordinal == ordinal-1 {
+					attempt.PreviousChecks = previous.Checks
+				}
+			}
+			if attempt.Previous == nil {
+				return "blocked", "invalid_repair_evidence"
+			}
+		}
+		outcome := s.Executor.Execute(ctx, repo, attempt, func(kind string) { emit(task.ID, kind, "") })
 		s.emit(Event{JobID: lease.Job.ID, Generation: lease.Generation, TaskID: task.ID, Type: "task_result", Detail: outcome.Class, ExitCode: &outcome.ExitCode})
 		switch outcome.Class {
 		case "success":
-			if err := s.Store.TaskSucceeded(ctx, lease, task.ID, ordinal); err != nil {
+			if !job.Plan.VerifiedSimulation {
+				if err := s.Store.TaskSucceeded(ctx, lease, task.ID, ordinal); err != nil {
+					return "blocked", "worker_state_conflict"
+				}
+				continue
+			}
+			if err := s.Store.MarkVerifying(ctx, lease); err != nil {
 				return "blocked", "worker_state_conflict"
 			}
-		case "transient":
-			return "retry_wait", "transient"
-		case "policy_blocked":
-			return "blocked", "policy_blocked"
+			evidence, err := verifyTask(ctx, repo, job, i)
+			if err != nil {
+				return "blocked", "verification_setup_failed"
+			}
+			recordCtx := ctx
+			stopRecord := func() {}
+			if ctx.Err() != nil && evidence.classification != "" {
+				recordCtx, stopRecord = context.WithTimeout(context.Background(), 5*time.Second)
+			}
+			recordErr := s.Store.RecordEvidence(recordCtx, lease, task.ID, ordinal, evidence.checks, evidence.commit, evidence.pack, evidence.diff)
+			stopRecord()
+			if recordErr != nil {
+				return "blocked", "invalid_evidence"
+			}
+			if evidence.classification != "" {
+				emit(task.ID, "verification_failed", evidence.classification)
+				switch evidence.classification {
+				case "verification_failed", "check_timeout", "interrupted":
+					return "retry_wait", evidence.classification
+				default:
+					return "blocked", evidence.classification
+				}
+			}
+			job.Checkpoint = evidence.commit
+			job.CurrentTask = i + 1
+			emit(task.ID, "verified_checkpoint", evidence.commit)
+		case "transient", "rate_limit", "idle_timeout":
+			return "retry_wait", outcome.Class
+		case "policy_blocked", "ambiguous":
+			return "blocked", outcome.Class
 		case "interrupted":
 			return "retry_wait", "interrupted"
 		default:

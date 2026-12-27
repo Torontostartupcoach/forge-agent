@@ -8,3 +8,4 @@
 
 - Add SQLite migrations, immutable approved plans, idempotent job intake, audit state transitions and a credential-protected loopback operator API.
 - Add native simulation scheduler, per-worker credentials, fenced leases, isolated Git checkouts, persistent task retries, queue pause/resume, cancellation and explicit expired-lease recovery.
+- Add explicit verified simulations with independent checks, bounded repair, durable Git checkpoint packs, final regression gates, redacted logs and content-addressed proof retrieval.

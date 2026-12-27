@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
@@ -34,12 +35,19 @@ type Repository struct {
 	CreatedAt string `json:"created_at"`
 }
 
+type FakeWrite struct {
+	Path         string  `json:"path"`
+	Content      string  `json:"content"`
+	FirstContent *string `json:"first_content,omitempty"`
+}
+
 type Task struct {
 	ID           string     `json:"id"`
 	Instructions string     `json:"instructions"`
 	Verify       [][]string `json:"verify"`
 	FakeOutcome  string     `json:"fake_outcome,omitempty"`
 	FakeDelayMS  int        `json:"fake_delay_ms,omitempty"`
+	FakeWrite    *FakeWrite `json:"fake_write,omitempty"`
 }
 
 type Budget struct {
@@ -51,13 +59,14 @@ type Budget struct {
 }
 
 type Plan struct {
-	RepositoryID string `json:"repository_id"`
-	BaseSHA      string `json:"base_sha"`
-	Approved     bool   `json:"approved"`
-	Model        string `json:"model"`
-	Budget       Budget `json:"budget"`
-	Tasks        []Task `json:"tasks"`
-	Simulation   bool   `json:"simulation,omitempty"`
+	RepositoryID       string `json:"repository_id"`
+	BaseSHA            string `json:"base_sha"`
+	Approved           bool   `json:"approved"`
+	Model              string `json:"model"`
+	Budget             Budget `json:"budget"`
+	Tasks              []Task `json:"tasks"`
+	Simulation         bool   `json:"simulation,omitempty"`
+	VerifiedSimulation bool   `json:"verified_simulation,omitempty"`
 }
 
 type SubmitRequest struct {
@@ -124,6 +133,10 @@ func validateSubmission(request SubmitRequest, repository Repository) error {
 	if len(plan.Tasks) == 0 || len(plan.Tasks) > 1000 {
 		return invalid("require 1–1000 tasks")
 	}
+	if plan.VerifiedSimulation && !plan.Simulation {
+		return invalid("verified simulation requires simulation approval")
+	}
+	checkCount := 0
 	seen := map[string]bool{}
 	for _, task := range plan.Tasks {
 		if !identifier.MatchString(task.ID) || seen[task.ID] || strings.TrimSpace(task.Instructions) == "" ||
@@ -131,11 +144,21 @@ func validateSubmission(request SubmitRequest, repository Repository) error {
 			return invalid("require unique task IDs, instructions and explicit verification commands")
 		}
 		seen[task.ID] = true
+		checkCount += len(task.Verify)
+		if plan.VerifiedSimulation && checkCount > 256 {
+			return invalid("verified simulation supports at most 256 total verification commands")
+		}
+		if task.FakeWrite != nil {
+			write := task.FakeWrite
+			if !plan.VerifiedSimulation || !ValidFixturePath(write.Path) || len(write.Content) > 65536 || (write.FirstContent != nil && len(*write.FirstContent) > 65536) {
+				return invalid("fake write requires verified simulation, a safe relative file path and bounded content")
+			}
+		}
 		if (!plan.Simulation && (task.FakeOutcome != "" || task.FakeDelayMS != 0)) || task.FakeDelayMS < 0 || task.FakeDelayMS > 60000 {
 			return invalid("fake fixtures require simulation approval and a bounded delay")
 		}
 		switch task.FakeOutcome {
-		case "", "success", "retry_once", "retry_always", "blocked":
+		case "", "success", "retry_once", "retry_always", "blocked", "rate_limit", "idle_timeout", "ambiguous":
 		default:
 			return invalid("unknown fake fixture outcome")
 		}
@@ -165,4 +188,16 @@ func planJSON(plan Plan) ([]byte, string, error) {
 		return nil, "", err
 	}
 	return body, hash(body), nil
+}
+
+func ValidFixturePath(path string) bool {
+	if path == "." || !filepath.IsLocal(path) || filepath.Clean(path) != path || len(path) > 512 {
+		return false
+	}
+	for _, part := range strings.Split(path, string(filepath.Separator)) {
+		if part == "." || part == ".." || strings.EqualFold(part, ".git") || strings.EqualFold(part, ".forge") {
+			return false
+		}
+	}
+	return strings.IndexFunc(path, unicode.IsControl) < 0
 }

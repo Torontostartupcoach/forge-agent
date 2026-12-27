@@ -6,7 +6,7 @@ Phase 3 adds Forge's local controller-managed worker lanes, independently creden
 
 Start from the [queue guide](QUEUE.md). Register a clean synthetic Git repository and admit a plan with `"simulation": true` inside the approved plan object. The fixture model must be on the repository allowlist. Existing plans without this explicit field remain queued.
 
-A simulation task can specify `fake_delay_ms` (0–60000) and `fake_outcome` (success, retry_once, retry_always, blocked). These fields are rejected on non-simulation plans. A simulation performs no model calls, changes no source files and runs no approved verification commands. The task result is intentionally synthetic; `completed` on a simulation job means only the deterministic workflow finished. Real code changes, independent verification and proof packets are upcoming phases.
+A simulation task can specify `fake_delay_ms` (0–60000) and `fake_outcome` (success, retry_once, retry_always, blocked). These fields are rejected on non-simulation plans. A Phase 3 simulation performs no model calls, changes no source files and runs no approved verification commands. The task result is intentionally synthetic. Phase 4 verified simulations opt into actual independent checks and deterministic fixture writes through `verified_simulation: true`; see [the proof guide](VERIFICATION.md).
 
 ```sh
 FORGE_WORKER_COUNT=2 ./.forge/bin/forge serve --fake
@@ -46,7 +46,7 @@ Workers renew six-second leases every 200 ms. An expired claim becomes blocked a
 
 The API requires JSON `{"confirmed_stopped":true}`. Recovery explicitly releases the old reservation, fences its generation and requeues the simulation without erasing its prior attempts or cursor. A new claim gets a new checkout. Graceful shutdown interrupts active simulation jobs, records a bounded retry or blocked state, and releases the reservation after stopping work. An expired uncertain reservation still occupies a lane until reconciled.
 
-Workspaces are retained for inspection. Keep the data directory private and monitor disk use before running long simulations. The queue migration preserves existing Phase 2 records. Phase 4 adds real task proof and verified checkpoints, including independent execution of the approved verification commands. Phase 5 connects pinned OpenCode.
+Workspaces are retained for inspection. Keep the data directory private and monitor disk use before running long simulations. The queue migration preserves existing Phase 2 records. Phase 4 adds task proof and verified checkpoints, including independent execution of approved verification commands for explicitly verified simulations. Phase 5 connects pinned OpenCode.
 
 ## Verification
 

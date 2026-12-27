@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: Phase 3 native scheduler, worker leases and isolated checkout implemented; Phase 4 guarded implementation loop and proof is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
+Status: Phase 4 native guarded implementation loop, verified checkpoints and proof implemented for deterministic simulations; Phase 5 real model routing and OpenCode adapter is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
 
 ## 1. Foundation and provenance
 
@@ -54,12 +54,12 @@ Status: Phase 3 native scheduler, worker leases and isolated checkout implemente
 
 **Verification:** Fake executor goes through multiple approved groups automatically, handles a failed check with bounded repair, produces valid evidence and marks completion only after final verification.
 
-- [ ] Implement task-group selection from immutable approved plan and checkpoint cursor; record task evidence.
-- [ ] Execute approved verification commands after each task; record command, exit code, redacted output and resulting commit/diff.
-- [ ] Classify transient provider, command failure, idle timeout, policy and ambiguity; retry only within approved cap/backoff and block unsafe or repeated failures.
-- [ ] Implement process cancellation and durable checkpoint handling; verify job resume preserves previously completed groups and stale attempts fail fencing.
-- [ ] Produce artifact files, hashes, base/result SHAs, checks and remaining-risk proof packet. Implement CLI logs and artifact retrieval.
-- [ ] Add tests for false success claims, invalid evidence, failing verification and blocked job recovery.
+- [x] Implement task-group selection from immutable approved plan and checkpoint cursor; record task evidence.
+- [x] Execute approved verification commands after each task; record command, exit code, redacted output and resulting commit/diff.
+- [x] Classify transient provider, command failure, idle timeout, policy and ambiguity; retry only within approved cap/backoff and block unsafe or repeated failures.
+- [x] Implement process cancellation and durable checkpoint handling; verify job resume preserves previously completed groups and stale attempts fail fencing.
+- [x] Produce artifact files, hashes, base/result SHAs, checks and remaining-risk proof packet. Implement CLI logs and artifact retrieval.
+- [x] Add tests for false success claims, invalid evidence, failing verification and blocked job recovery.
 
 ## 5. Real model routing and OpenCode adapter
 

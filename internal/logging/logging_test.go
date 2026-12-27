@@ -27,3 +27,10 @@ func TestRedaction(t *testing.T) {
 		t.Fatalf("invalid structured diagnostic: %v", err)
 	}
 }
+
+func TestQuotedSecrets(t *testing.T) {
+	result := NewRedactor().Text(`{"token":"fixture sensitive value","password":"another fixture value"}`)
+	if strings.Contains(result, "fixture sensitive") || strings.Contains(result, "another fixture") {
+		t.Fatal("quoted secret leaked")
+	}
+}
