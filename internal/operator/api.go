@@ -1,0 +1,195 @@
+// Package operator exposes the authenticated local queue API.
+package operator
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/Torontostartupcoach/forge-agent/internal/queue"
+)
+
+const maxBody = 1 << 20
+
+// Decode enforces the same bounded strict JSON contract for local CLI and API.
+func Decode(reader io.Reader, target any) error {
+	limited := &io.LimitedReader{R: reader, N: maxBody + 1}
+	decoder := json.NewDecoder(limited)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return fmt.Errorf("%w: invalid JSON input", queue.ErrInvalid)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF || limited.N == 0 {
+		return fmt.Errorf("%w: require one JSON object within 1 MiB", queue.ErrInvalid)
+	}
+	return nil
+}
+
+func Handler(store *queue.Store, token string) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/repositories", func(w http.ResponseWriter, r *http.Request) {
+		var request queue.RegisterRequest
+		if err := Decode(r.Body, &request); err != nil {
+			respond(w, nil, err)
+			return
+		}
+		repo, err := store.Register(r.Context(), request)
+		respond(w, repo, err)
+	})
+	mux.HandleFunc("POST /v1/jobs", func(w http.ResponseWriter, r *http.Request) {
+		var request queue.SubmitRequest
+		if err := Decode(r.Body, &request); err != nil {
+			respond(w, nil, err)
+			return
+		}
+		job, err := store.Submit(r.Context(), request)
+		respond(w, job, err)
+	})
+	mux.HandleFunc("GET /v1/jobs", func(w http.ResponseWriter, r *http.Request) {
+		jobs, err := store.Jobs(r.Context())
+		respond(w, jobs, err)
+	})
+	mux.HandleFunc("GET /v1/jobs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		job, err := store.Job(r.Context(), r.PathValue("id"))
+		respond(w, job, err)
+	})
+	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, map[string]string{"status": "ok"}, nil)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func respond(w http.ResponseWriter, value any, err error) {
+	code := http.StatusOK
+	if err != nil {
+		message := "queue operation failed"
+		switch {
+		case errors.Is(err, queue.ErrInvalid):
+			code = http.StatusBadRequest
+			message = err.Error()
+		case errors.Is(err, queue.ErrNotFound):
+			code = http.StatusNotFound
+			message = "not found"
+		case errors.Is(err, queue.ErrConflict):
+			code = http.StatusConflict
+			message = err.Error()
+		default:
+			code = http.StatusInternalServerError
+		}
+		value = map[string]string{"error": message}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+// Token creates a random operator credential using a private, atomic file.
+func Token(directory string) (string, error) {
+	path := filepath.Join(directory, "operator.token")
+	read := func() (string, error) {
+		info, err := os.Lstat(path)
+		if err != nil {
+			return "", err
+		}
+		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+			return "", fmt.Errorf("operator token must be a private regular file")
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		value := strings.TrimSpace(string(raw))
+		decoded, err := hex.DecodeString(value)
+		if err != nil || len(decoded) != 32 {
+			return "", fmt.Errorf("invalid operator token file")
+		}
+		return value, nil
+	}
+	if value, err := read(); err == nil {
+		return value, nil
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+	var random [32]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", err
+	}
+	value := hex.EncodeToString(random[:])
+	file, err := os.CreateTemp(directory, ".operator-token-")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(file.Name())
+	if _, err := file.WriteString(value + "\n"); err != nil {
+		file.Close()
+		return "", err
+	}
+	if err := file.Sync(); err != nil {
+		file.Close()
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Link(file.Name(), path); err != nil && !os.IsExist(err) {
+		return "", err
+	}
+	return read()
+}
+
+func Serve(ctx context.Context, address string, store *queue.Store, token string, ready func(string)) error {
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	if !listener.Addr().(*net.TCPAddr).IP.IsLoopback() {
+		return fmt.Errorf("API must bind to loopback")
+	}
+	server := &http.Server{Handler: Handler(store, token), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,
+		WriteTimeout: 35 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+	ready(listener.Addr().String())
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.Serve(listener) }()
+	select {
+	case err := <-stopped:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdown); err != nil {
+			_ = server.Close()
+			return err
+		}
+		err := <-stopped
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	}
+}

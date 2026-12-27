@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: Phase 1 foundation implemented; Phase 2 queue and plan intake is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The optional Dex adapter is independently gated so it cannot delay useful progress.
+Status: Phase 2 queue and plan intake implemented; Phase 3 worker leases and isolated checkout is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
 
 ## 1. Foundation and provenance
 
@@ -25,11 +25,11 @@ Status: Phase 1 foundation implemented; Phase 2 queue and plan intake is next. C
 
 **Verification:** Transaction, state-machine, validation and restart integration tests pass with synthetic Git fixtures.
 
-- [ ] Implement SQLite migrations for repositories, immutable plans, jobs, lease records, attempts and proof metadata. Enforce unique idempotency and active lease constraints.
-- [ ] Register allowed repositories and validate canonical identity, source path/URL, base SHA, plan hash, task IDs, allowed commands, model route and limits.
-- [ ] Implement local API/CLI `repo add`, `submit`, `jobs list`, `status`; include authenticated operator API and clear errors for unauthorized callers.
-- [ ] Implement explicit job state transitions, state reasons and audit timestamps; cover illegal transitions and duplicate requests.
-- [ ] Verify queue persistence through restart and preserve immutable approved configuration per job.
+- [x] Implement SQLite migrations for repositories, immutable plans, jobs, lease records, attempts and proof metadata. Enforce unique idempotency and active lease constraints.
+- [x] Register allowed repositories and validate canonical identity, source path/URL, base SHA, plan hash, task IDs, allowed commands, model route and limits.
+- [x] Implement local API/CLI `repo add`, `submit`, `jobs list`, `status`; include authenticated operator API and clear errors for unauthorized callers.
+- [x] Implement explicit job state transitions, state reasons and audit timestamps; cover illegal transitions and duplicate requests.
+- [x] Verify queue persistence through restart and preserve immutable approved configuration per job.
 
 ## 3. Worker leases and isolated checkout
 

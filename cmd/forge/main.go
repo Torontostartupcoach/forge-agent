@@ -4,13 +4,14 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"syscall"
 
 	"github.com/Torontostartupcoach/forge-agent/internal/cli"
 	"github.com/Torontostartupcoach/forge-agent/internal/diagnostics"
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	code := cli.Run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.LookupEnv, diagnostics.SystemProbe{})
 	stop()
 	os.Exit(code)

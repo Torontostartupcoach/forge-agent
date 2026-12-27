@@ -26,7 +26,7 @@ flowchart LR
 
 ## Job state and persistence
 
-SQLite and local artifact files on a durable controller volume. Use schema migrations and transactions. All time values are UTC; identifiers are opaque; paths stored relative to managed job roots.
+SQLite and local artifact files on a durable controller volume. Phase 2 implements the registry, immutable plan intake, job records, audit events and schema constraints. See the [queue guide](../docs/QUEUE.md). Use schema migrations and transactions. All time values are UTC; identifiers are opaque; paths stored relative to managed job roots.
 
 | Entity | Essential fields |
 |---|---|

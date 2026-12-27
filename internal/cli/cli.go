@@ -4,12 +4,14 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 
 	"github.com/Torontostartupcoach/forge-agent/internal/config"
 	"github.com/Torontostartupcoach/forge-agent/internal/diagnostics"
 	"github.com/Torontostartupcoach/forge-agent/internal/logging"
+	"github.com/Torontostartupcoach/forge-agent/internal/queue"
 )
 
 const Version = "0.1.0-dev"
@@ -20,6 +22,11 @@ Usage:
   forge help
   forge version
   forge doctor [--json]
+  forge repo add <repository.json>
+  forge submit <plan.json>
+  forge jobs list
+  forge status <job-id>
+  forge serve
 
 doctor validates configuration and checks the installed toolchain without
 starting a model session. A compatible OpenCode CLI and Git are required
@@ -28,8 +35,8 @@ for toolchain readiness; Dex is optional.
 
 // Run returns a conventional exit status. Config is validated only for
 // commands that use it; help and version remain available during recovery.
-func Run(ctx context.Context, args []string, output, errors io.Writer, lookup config.Lookup, probe diagnostics.Probe) int {
-	log := logging.New(errors, logging.NewRedactor())
+func Run(ctx context.Context, args []string, output, errorOutput io.Writer, lookup config.Lookup, probe diagnostics.Probe) int {
+	log := logging.New(errorOutput, logging.NewRedactor())
 	fail := func(code, message string, status int) int {
 		_ = log.Write(logging.Event{Level: "error", Code: code, Message: message})
 		return status
@@ -77,6 +84,17 @@ func Run(ctx context.Context, args []string, output, errors io.Writer, lookup co
 		}
 		if !report.Ready {
 			return 1
+		}
+	case "repo", "submit", "jobs", "status", "serve":
+		cfg, err := config.Load(lookup)
+		if err != nil {
+			return fail("invalid_config", err.Error(), 2)
+		}
+		if err := queueCommand(ctx, args, output, cfg); err != nil {
+			if errors.Is(err, queue.ErrInvalid) || errors.Is(err, queue.ErrConflict) || errors.Is(err, queue.ErrNotFound) {
+				return fail("queue_input", err.Error(), 2)
+			}
+			return fail("queue_failed", "queue operation failed", 1)
 		}
 	default:
 		return fail("usage", "unknown command; run forge help", 2)

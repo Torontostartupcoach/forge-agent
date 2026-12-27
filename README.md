@@ -2,7 +2,7 @@
 
 Forge is an open-source project for a self-hosted autonomous coding agent. It aims to keep a queue of approved software development tasks moving around the clock, using an iterative coding loop, durable execution state, and verifiable results.
 
-Phase 1 supplies a Go CLI, configuration validation, toolchain diagnostics and a verified OpenCode installer. The durable queue, worker loop and deployment images are subsequent milestones.
+Phases 1–2 supply a Go CLI, a verified OpenCode installer, a durable SQLite queue, approved repository/plan intake and an authenticated loopback API. Worker execution and deployment images are upcoming milestones.
 
 ## What Forge will do
 
@@ -30,7 +30,7 @@ To check the planning package, clone the repository and run:
 ./scripts/verify.sh --plan-only
 ```
 
-## Install the Phase 1 foundation
+## Install Forge
 
 Requirements are Git, Go 1.27.5 (or Go toolchain selection), curl, and unzip or tar on macOS/Linux (ARM64 or AMD64).
 
@@ -48,6 +48,11 @@ go build -o .forge/bin/forge ./cmd/forge
 The installer downloads the pinned official OpenCode release, checks its SHA-256 and installs it under `.forge/tools`. Doctor checks the CLI without credentials or model requests. Configure settings using exported environment variables in [.env.example](.env.example).
 
 See the [toolchain guide](docs/TOOLCHAIN.md) for supported versions, an optional Dex source installation, and the upgrade procedure.
+
+## Queue and workflow
+
+- [Queue and API guide](docs/QUEUE.md) — register repositories and submit immutable, budgeted plans.
+- [Dex maintenance evaluation](docs/DEX-STRATEGY.md) — native Forge workflow and optional legacy compatibility.
 
 ## License
 
