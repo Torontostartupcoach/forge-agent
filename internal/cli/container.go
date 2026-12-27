@@ -58,7 +58,7 @@ func containerCommand(ctx context.Context, command string, out io.Writer, cfg co
 			executor = adapter
 		}
 		fmt.Fprintln(out, "Forge worker ready")
-		scheduler := worker.Scheduler{Store: remote, DataDir: cfg.DataDir, Lanes: 1, LiveModel: cfg.Model, Executor: executor, Emit: func(event worker.Event) { _ = json.NewEncoder(out).Encode(event) }}
+		scheduler := worker.Scheduler{Store: remote, DataDir: cfg.DataDir, Lanes: 1, LiveModel: cfg.Model, CleanupWorkspaces: true, Executor: executor, Emit: func(event worker.Event) { _ = json.NewEncoder(out).Encode(event) }}
 		return scheduler.Run(ctx)
 	case "health":
 		check, cancel := context.WithTimeout(ctx, 3*time.Second)

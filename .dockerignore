@@ -7,7 +7,10 @@
 !internal/**
 !scripts/
 !scripts/install-opencode.sh
+!scripts/collect-licenses.sh
 !LICENSE
+!LICENSES/
+!LICENSES/opencode-2.6.7.txt
 !Dockerfile
 # Runtime state, git history and local credentials never enter the image context.
 **/.env

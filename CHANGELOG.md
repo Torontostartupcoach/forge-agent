@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reclaim finished container lease workspaces after durable proof, add sustained/accelerated soak and native multi-platform candidate scans, embed version/revision and third-party license notices.
+
 - Add pinned non-root Docker controller and worker images, two private socket-connected lanes, persistent controller/source volumes, bounded workspaces and restart/backup smoke.
 - Add the authenticated operator dashboard, state filters, live polling, repository and plan intake, confirmed queue/job controls, usage and verification detail, and proof/artifact downloads.
 - Add the Go CLI, runtime configuration validation, structured redacted logging and isolated toolchain diagnostics.

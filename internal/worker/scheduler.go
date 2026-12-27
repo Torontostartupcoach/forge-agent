@@ -17,13 +17,14 @@ const leaseTTL = 6 * time.Second
 const pollInterval = 200 * time.Millisecond
 
 type Scheduler struct {
-	Store     queue.WorkerStore
-	DataDir   string
-	Lanes     int
-	LiveModel string
-	Executor  Executor
-	Emit      func(Event)
-	mu        sync.Mutex
+	Store             queue.WorkerStore
+	DataDir           string
+	Lanes             int
+	LiveModel         string
+	CleanupWorkspaces bool
+	Executor          Executor
+	Emit              func(Event)
+	mu                sync.Mutex
 }
 
 func (s *Scheduler) emit(event Event) {
@@ -127,7 +128,7 @@ func (s *Scheduler) lane(ctx context.Context) error {
 	return nil
 }
 
-func (s *Scheduler) execute(parent context.Context, lease queue.Lease) error {
+func (s *Scheduler) execute(parent context.Context, lease queue.Lease) (executionErr error) {
 	started, err := time.Parse(time.RFC3339Nano, lease.Job.StartedAt)
 	if err != nil {
 		return err
@@ -162,7 +163,17 @@ func (s *Scheduler) execute(parent context.Context, lease queue.Lease) error {
 	emit("", "claimed", "")
 	target, classification := "blocked", "checkout_failed"
 	backoff := time.Duration(0)
-	repo, err := checkout(ctx, s.DataDir, lease)
+	repo, err := checkoutWorkspace(ctx, s.DataDir, lease, s.CleanupWorkspaces)
+	if repo != "" && s.CleanupWorkspaces {
+		defer func() {
+			if err := removeWorkspace(filepath.Dir(repo)); err != nil {
+				emit("", "workspace_cleanup_failed", "worker restart required")
+				if executionErr == nil {
+					executionErr = fmt.Errorf("worker workspace cleanup failed: %w", err)
+				}
+			}
+		}()
+	}
 	if err == nil {
 		err = restoreCheckpoint(ctx, s.Store, repo, lease)
 		if err != nil {

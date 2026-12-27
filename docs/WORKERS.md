@@ -46,7 +46,7 @@ Workers renew six-second leases every 200 ms. An expired claim becomes blocked a
 
 The API requires JSON `{"confirmed_stopped":true}`. Recovery explicitly releases the old reservation, fences its generation and requeues the job without erasing its prior attempts or cursor. A new claim gets a new checkout. Graceful shutdown interrupts active simulation jobs, records a bounded retry or blocked state, and releases the reservation after stopping work. An expired uncertain reservation still occupies a lane until reconciled.
 
-Workspaces are retained for inspection. Keep the data directory private and monitor disk use before running long simulations. The queue migration preserves existing Phase 2 records. Phase 4 adds task proof and verified checkpoints, including independent execution of approved verification commands for explicitly verified simulations. Phase 5 connects pinned OpenCode.
+Local CLI workspaces are retained for inspection. Container workers remove their individual lease workspaces after processing and persist proof and checkpoints on the controller. Keep the data directory private and monitor disk use before running long simulations. The queue migration preserves existing Phase 2 records. Phase 4 adds task proof and verified checkpoints, including independent execution of approved verification commands for explicitly verified simulations. Phase 5 connects pinned OpenCode.
 
 ## Verification
 

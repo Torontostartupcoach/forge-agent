@@ -15,3 +15,5 @@ dist/
 *.sqlite3
 *.log
 .DS_Store
+
+__pycache__/

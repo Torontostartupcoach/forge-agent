@@ -2,7 +2,7 @@
 
 Forge is an open-source project for a self-hosted autonomous coding agent. It aims to keep a queue of approved software development tasks moving around the clock, using an iterative coding loop, durable execution state, and verifiable results.
 
-Phases 1–7 supply the Go CLI, verified OpenCode installer, durable SQLite queue, approved intake, authenticated loopback API, isolated native worker lanes, guarded verification, durable checkpoints and proof packets for real OpenCode coding jobs. A live DeepSeek Flash free-model test completed at $0.00. The authenticated operator dashboard and isolated Docker deployment are available. The 24-hour soak and first public release are upcoming milestones.
+Phases 1–7 supply the Go CLI, verified OpenCode installer, durable SQLite queue, approved intake, authenticated loopback API, isolated native worker lanes, guarded verification, durable checkpoints and proof packets for real OpenCode coding jobs. A live DeepSeek Flash free-model test completed at $0.00. The authenticated operator dashboard and isolated Docker deployment are available. The Phase 8 sustained soak harness and release-candidate checks are available; a successful full-day run and operator approval gate the first public release.
 
 ## What Forge will do
 
@@ -62,6 +62,10 @@ go build -o .forge/bin/forge ./cmd/forge
 The installer downloads the pinned official OpenCode release, checks its SHA-256 and installs it under `.forge/tools`. Doctor checks the CLI without credentials or model requests. Configure settings using exported environment variables in [.env.example](.env.example).
 
 See the [toolchain guide](docs/TOOLCHAIN.md) for supported versions, an optional Dex source installation, and the upgrade procedure.
+
+## Release readiness
+
+See the [release candidate and soak guide](docs/RELEASE.md) and [security reporting](SECURITY.md). The first public version will be 0.1.0 after successful release verification and approval.
 
 ## Queue and workflow
 

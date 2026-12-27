@@ -65,7 +65,7 @@ On December 27, 2026, the native DeepSeek V4.1 Flash Free route fixed an incorre
 | Reported spend (USD) | $0.00 |
 | Outstanding usage reservations | 0 |
 
-The live smoke establishes real coding and verification at zero reported cost. Continuous operation, multi-platform container isolation and the 24-hour soak are later release gates.
+The live smoke establishes real coding and verification at zero reported cost. Phase 7 validated the [isolated Docker deployment](DOCKER.md), including another actual free-model smoke and proof persistence. A full-day soak is the remaining continuous-operation gate.
 
 ## Optional compatible providers
 
@@ -73,4 +73,4 @@ For separately approved API-compatible routes, configure `FORGE_MODEL` with the 
 
 ## Local trust boundary
 
-Use trusted synthetic repositories and verification commands during this phase. OpenCode runs in an isolated checkout with a restricted tool policy and private configuration, while Forge executes explicitly approved checks under the local Forge user's OS privileges. Container isolation is the next deployment milestone. The worker creates local commits and proof; publication and merges require a separate operator action. See [verification](VERIFICATION.md) for artifact retrieval and [worker controls](WORKERS.md) for pause, cancellation and recovery.
+Use trusted synthetic repositories and verification commands during this phase. OpenCode runs in an isolated checkout with a restricted tool policy and private configuration, while Forge executes explicitly approved checks under the local Forge user's OS privileges. The [Docker deployment](DOCKER.md) provides separate controller and worker containers. The worker creates local commits and proof; publication and merges require a separate operator action. See [verification](VERIFICATION.md) for artifact retrieval and [worker controls](WORKERS.md) for pause, cancellation and recovery.

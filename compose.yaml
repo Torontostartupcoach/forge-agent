@@ -40,6 +40,9 @@ services:
     build:
       context: .
       target: controller
+      args:
+        FORGE_VERSION: ${FORGE_VERSION:-0.1.0-dev}
+        FORGE_REVISION: ${FORGE_REVISION:-unknown}
     cpus: 1.0
     mem_limit: 512m
     environment:
@@ -69,6 +72,9 @@ services:
     build:
       context: .
       target: worker
+      args:
+        FORGE_VERSION: ${FORGE_VERSION:-0.1.0-dev}
+        FORGE_REVISION: ${FORGE_REVISION:-unknown}
     environment:
       FORGE_WORKER_COUNT: '1'
       FORGE_WORKER_SOCKET: /run/forge/lane/worker.sock

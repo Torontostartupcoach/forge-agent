@@ -70,3 +70,14 @@ jobs:
           test "$(docker image inspect --format '{{.Architecture}}' forge-worker:local)" = '${{ matrix.arch }}'
       - name: Restart, recovery, isolation and backup/restore smoke
         run: python3 scripts/compose-smoke.py --project forge-phase7-ci --no-build --cleanup
+      - name: Accelerated continuous-operation soak
+        if: matrix.arch == 'amd64'
+        run: python3 scripts/compose-soak.py --project forge-soak-ci --port 18880 --duration-seconds 60 --interval-seconds 1 --min-cycles 6 --output "$RUNNER_TEMP/forge-soak" --cleanup
+      - name: Preserve accelerated soak report
+        if: always() && matrix.arch == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accelerated-soak
+          path: ${{ runner.temp }}/forge-soak
+          retention-days: 7
+          if-no-files-found: ignore

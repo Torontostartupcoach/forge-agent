@@ -274,3 +274,34 @@ func TestFinalVerificationRejectsRegression(t *testing.T) {
 		t.Fatalf("partial proof: %+v %v", proof, err)
 	}
 }
+
+func TestContainerWorkerReclaimsOnlyFinishedWorkspace(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	data := t.TempDir()
+	store, err := queue.Open(ctx, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	repo, sha := testRepo(t)
+	job := verifiedJob(t, store, repo, sha, "reclaim", []queue.Task{{ID: "first", FakeWrite: &queue.FakeWrite{Path: "first.txt", Content: "ok\n"}, Verify: [][]string{{"sh", "-c", "test -f first.txt"}}}})
+	scheduler := Scheduler{Store: store, DataDir: data, Lanes: 1, Executor: Fake{}, CleanupWorkspaces: true}
+	done := make(chan error, 1)
+	go func() { done <- scheduler.Run(ctx) }()
+	awaitState(t, store, job.ID, "completed")
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "workspaces", job.ID)); !os.IsNotExist(err) {
+		t.Fatalf("finished job workspace retained: %v", err)
+	}
+	proof, err := store.Proof(context.Background(), job.ID)
+	if err != nil || !proof.Packet.Complete || proof.Packet.Evidence[0].DiffHash == "" {
+		t.Fatalf("durable proof missing after cleanup: %v", err)
+	}
+	if _, err := store.Artifact(context.Background(), job.ID, proof.Packet.Evidence[0].DiffHash); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -31,6 +31,10 @@ func secureDirectory(parent, name string) (string, error) {
 }
 
 func checkout(ctx context.Context, dataDir string, lease queue.Lease) (string, error) {
+	return checkoutWorkspace(ctx, dataDir, lease, false)
+}
+
+func checkoutWorkspace(ctx context.Context, dataDir string, lease queue.Lease, cleanup bool) (result string, resultErr error) {
 	if !safeID.MatchString(lease.Job.ID) || lease.Generation < 1 {
 		return "", fmt.Errorf("invalid workspace identity")
 	}
@@ -58,6 +62,17 @@ func checkout(ctx context.Context, dataDir string, lease queue.Lease) (string, e
 	attempt := filepath.Join(jobRoot, strconv.FormatInt(lease.Generation, 10))
 	if err := os.Mkdir(attempt, 0700); err != nil {
 		return "", fmt.Errorf("new generation workspace unavailable")
+	}
+	// Only remove a generation created by this invocation; an existing
+	// generation belongs to a different lease or an earlier attempt.
+	if cleanup {
+		defer func() {
+			if resultErr != nil {
+				if err := removeWorkspace(attempt); err != nil {
+					resultErr = fmt.Errorf("checkout failed and workspace cleanup failed: %w", err)
+				}
+			}
+		}()
 	}
 	home, err := secureDirectory(attempt, "home")
 	if err != nil {
@@ -122,4 +137,25 @@ func checkLinks(repo string) error {
 		}
 		return nil
 	})
+}
+
+// removeWorkspace receives an already validated lease-generation directory.
+// RemoveAll does not follow symlinks, and the parent is removed only if empty.
+func removeWorkspace(attempt string) error {
+	parent := filepath.Dir(attempt)
+	resolved, err := filepath.EvalSymlinks(parent)
+	if err != nil || resolved != parent {
+		return fmt.Errorf("workspace parent changed before cleanup")
+	}
+	root, err := os.OpenRoot(parent)
+	if err != nil {
+		return err
+	}
+	err = root.RemoveAll(filepath.Base(attempt))
+	_ = root.Close()
+	if err != nil {
+		return err
+	}
+	_ = os.Remove(parent)
+	return nil
 }

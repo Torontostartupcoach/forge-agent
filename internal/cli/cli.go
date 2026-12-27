@@ -14,7 +14,7 @@ import (
 	"github.com/Torontostartupcoach/forge-agent/internal/queue"
 )
 
-const Version = "0.1.0-dev"
+var Version = "0.1.0-dev"
 
 const help = `Forge — guarded autonomous coding agent
 

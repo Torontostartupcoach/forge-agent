@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: Phase 7 isolated Docker deployment and stack restart, stale-worker recovery and cold backup/restore verified. Phase 8 continuous operation and release candidate is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
+Status: Phase 7 isolated Docker deployment and stack restart, stale-worker recovery and cold backup/restore verified. Phase 8 continuous-operation soak and release-candidate verification in progress. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The core Dex-inspired loop is implemented in Forge and the optional Dex adapter is independently gated. See the [maintenance evaluation](../docs/DEX-STRATEGY.md).
 
 ## 1. Foundation and provenance
 
@@ -113,8 +113,9 @@ Status: Phase 7 isolated Docker deployment and stack restart, stale-worker recov
 
 **Verification:** 24-hour synthetic soak succeeds, all acceptance criteria evaluated, release image and install independently verified.
 
-- [ ] Implement accelerated CI soak and 24-hour synthetic queue soak with simulated outages, rate limits, shutdowns and competing jobs. Record duration, job counts, no lost/duplicate work and resource measurements.
-- [ ] Verify explicit model budget enforcement and the approved live smoke, including safe stop and provider failure behavior.
+- [x] Implement accelerated CI soak and 24-hour synthetic queue soak with simulated outages, rate limits, shutdowns and competing jobs; record duration, job counts and resource measurements.
+- [ ] Complete the actual 24-hour soak and verify no lost or duplicate work.
+- [x] Verify explicit model budget enforcement and the approved live smoke, including safe stop and provider failure behavior (Phase 5 and Phase 7 evidence plus existing adapter tests).
 - [ ] Run secret/dependency/license scans against tracked history, build context and image layers. Record provenance, dependency versions and OCI digest.
 - [ ] Prepare versioned README quickstart, changelog, architecture/operations guide, security reporting instructions and troubleshooting.
 - [ ] Build multi-platform release candidate and test fresh installation, backup/restore or rollback and anonymous image access after publication.
