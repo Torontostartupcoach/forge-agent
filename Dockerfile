@@ -12,7 +12,7 @@ COPY scripts/collect-licenses.sh ./scripts/collect-licenses.sh
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/Torontostartupcoach/forge-agent/internal/cli.Version=$FORGE_VERSION" -o /out/forge ./cmd/forge \
     && ./scripts/collect-licenses.sh /out/forge /out/licenses
 
-FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS runtime
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 forge && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin forge \
     && install -d -m 0700 -o forge -g forge /data /sources /run/forge/lane1 /run/forge/lane2 /run/forge/lane /work

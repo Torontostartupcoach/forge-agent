@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Candidate version (for example 0.1.0-rc.1)
+        description: Candidate version (for example 0.1.0-rc.2)
         required: true
-        default: 0.1.0-rc.1
+        default: 0.1.0-rc.2
         type: string
 permissions:
   contents: read
@@ -57,6 +57,10 @@ jobs:
             docker run --rm --network none --entrypoint sh "forge-$target:local" -ec 'cat /usr/share/licenses/forge/dependencies/go-build-info.txt' > "$report/go-build-info.txt"
             docker run --rm --network none --entrypoint dpkg-query "forge-$target:local" -W -f='${Package}\t${Version}\t${source:Package}\t${source:Version}\n' > "$report/debian-packages.tsv"
             docker run --rm --network none --entrypoint sh "forge-$target:local" -ec 'find /usr/share/licenses/forge -type f | sort' > "$report/license-notices.txt"
+            if [ "$target" = worker ]; then
+              sqlite_version=$(awk -F '\t' '$1 == "libsqlite3-0" { print $2 }' "$report/debian-packages.tsv")
+              test -n "$sqlite_version" && dpkg --compare-versions "$sqlite_version" ge 3.46.1-7+deb13u2
+            fi
             rm "$RUNNER_TEMP/$target.docker.tar" "$RUNNER_TEMP/$target.oci.tar"
           done
       - name: Scan tracked history and candidate image layers

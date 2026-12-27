@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Upgrade the pinned container runtime to Debian Trixie, including the worker SQLite security fix for CVE-2025-7458.
+
 - Reclaim finished container lease workspaces after durable proof, add sustained/accelerated soak and native multi-platform candidate scans, embed version/revision and third-party license notices.
 
 - Add pinned non-root Docker controller and worker images, two private socket-connected lanes, persistent controller/source volumes, bounded workspaces and restart/backup smoke.

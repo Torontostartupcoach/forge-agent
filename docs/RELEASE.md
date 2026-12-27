@@ -2,12 +2,14 @@
 
 Forge 0.1.0 is the first intended public release of the standalone self-hosted coding loop. The source is MIT licensed; bundled Go runtime and module notices and the pinned OpenCode MIT notice are included in the runtime images. Distribution of Debian packages retains their package documentation and copyright files; the candidate receipt records their exact source package names and versions.
 
+The runtime uses digest-pinned Debian Trixie. This includes the fix for [CVE-2025-7458](https://security-tracker.debian.org/tracker/CVE-2025-7458) in the worker SQLite library. Check the installed package receipt and candidate scan for that advisory.
+
 ## Validate the candidate
 
 Use a clean source checkpoint. `forge version` reports the build's configured version; the OCI labels record the source commit and version. A local candidate build is:
 
 ```sh
-export FORGE_VERSION=0.1.0-rc.1
+export FORGE_VERSION=0.1.0-rc.2
 export FORGE_REVISION=$(git rev-parse HEAD)
 docker compose build
 ./scripts/verify.sh
