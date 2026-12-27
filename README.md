@@ -2,12 +2,12 @@
 
 Forge is an open-source project for a self-hosted autonomous coding agent. It aims to keep a queue of approved software development tasks moving around the clock, using an iterative coding loop, durable execution state, and verifiable results.
 
-The initial repository contains the implementation plan. Runtime software and installation images will arrive as the plan is completed.
+Phase 1 supplies a Go CLI, configuration validation, toolchain diagnostics and a verified OpenCode installer. The durable queue, worker loop and deployment images are subsequent milestones.
 
 ## What Forge will do
 
 - Run approved specifications and implementation plans against Git repositories.
-- Execute tasks with OpenCode and configurable provider/model routes, with a Dex adapter where availability and redistribution rights permit.
+- Execute tasks with OpenCode and configurable provider/model routes, with an optional Dex adapter after compatibility testing.
 - Persist work, progress, logs, retries, and verification results through restarts.
 - Run isolated workers in parallel across repositories, respecting model and resource limits.
 - Produce test evidence, diffs, commits, and approval-ready handoffs.
@@ -30,7 +30,24 @@ To check the planning package, clone the repository and run:
 ./scripts/verify.sh --plan-only
 ```
 
-These commands validate the planning files only at this stage. The first implementation slice establishes the Go runtime and CI.
+## Install the Phase 1 foundation
+
+Requirements are Git, Go 1.27.5 (or Go toolchain selection), curl, and unzip or tar on macOS/Linux (ARM64 or AMD64).
+
+```sh
+git clone https://github.com/Torontostartupcoach/forge-agent.git
+cd forge-agent
+mkdir -p .forge/bin
+go build -o .forge/bin/forge ./cmd/forge
+./scripts/install-opencode.sh
+./.forge/bin/forge version
+./.forge/bin/forge doctor --json
+./scripts/verify.sh
+```
+
+The installer downloads the pinned official OpenCode release, checks its SHA-256 and installs it under `.forge/tools`. Doctor checks the CLI without credentials or model requests. Configure settings using exported environment variables in [.env.example](.env.example).
+
+See the [toolchain guide](docs/TOOLCHAIN.md) for supported versions, an optional Dex source installation, and the upgrade procedure.
 
 ## License
 

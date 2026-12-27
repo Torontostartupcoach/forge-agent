@@ -24,6 +24,14 @@ fi
   echo "Runtime foundation has not been implemented. Use --plan-only to check the planning package." >&2
   exit 1
 }
+sh -n scripts/install-opencode.sh
+test -s internal/toolchain/opencode.version
+test -s internal/toolchain/opencode.sha256
+test -s docs/TOOLCHAIN.md
+if [ -n "$(gofmt -l cmd internal)" ]; then
+  echo "Go source needs formatting." >&2
+  exit 1
+fi
 go test ./...
 go vet ./...
 go build -o /dev/null ./cmd/forge

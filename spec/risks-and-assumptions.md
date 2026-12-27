@@ -11,7 +11,7 @@
 
 | Risk | Mitigation / gate |
 |---|---|
-| Dex origin and redistribution terms remain unresolved | Locate authoritative source, license, download, checksum and platform compatibility. No binary distribution or Dex-required default install until verified. Ship OpenCode adapter independently if this lane is still blocked. |
+| Dex original release provenance and V2 adapter compatibility remain unresolved | A pinned MIT-licensed source mirror builds Dex 0.4.9 on macOS ARM64. Use the optional source installation in the toolchain guide. Keep the OpenCode adapter independent; verify Dex execution under V2 before enabling it. |
 | Model availability and cost change | Explicit model/provider allowlist, preflight, quota/cap handling and no silent fallback. Re-test at release. |
 | Secret exposure or unauthorized tool actions | Enforce worker isolation, least privilege, no host socket/home mount; redaction, secret scans, approval gates and restricted network policy. |
 | Duplicate work or corrupted progress | Durable transaction/lease fencing, idempotent claims, checkpoint validation and recovery tests. |

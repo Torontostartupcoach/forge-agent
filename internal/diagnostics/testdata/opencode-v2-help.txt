@@ -1,0 +1,8 @@
+USAGE
+  opencode run [flags] [<message...>]
+FLAGS
+  --model, -m string        Model to use in the format provider/model#variant
+  --format choice           Output format (choices: default, json)
+  --archived                Create the session archived
+GLOBAL FLAGS
+  --standalone              Run with a private server instead of the background service

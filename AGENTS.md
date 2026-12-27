@@ -1,6 +1,6 @@
 # Forge contributor and executor instructions
 
-Forge is a self-hosted, 24/7 coding job runner. The initial repository is a planning package.
+Forge is a self-hosted, 24/7 coding job runner. Phase 1 provides the CLI and verified toolchain foundation.
 
 ## Read first
 
@@ -9,7 +9,7 @@ Read [product requirements](spec/product-requirements.md), [architecture](spec/a
 ## Commands
 
 - Planning package: `./scripts/preflight.sh` and `./scripts/verify.sh --plan-only`.
-- Runtime, once the foundation slice exists: `go test ./...`, `go vet ./...`, `go build ./cmd/forge`, and `./scripts/verify.sh`.
+- Runtime: `go test ./...`, `go vet ./...`, `go build ./cmd/forge`, and `./scripts/verify.sh`.
 - Integration and container commands are introduced with the corresponding slices. Require reproducible checks before marking tasks complete.
 
 ## Execution rules

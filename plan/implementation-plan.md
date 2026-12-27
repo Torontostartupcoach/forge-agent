@@ -1,6 +1,6 @@
 # Forge v0.1.0 implementation plan
 
-Status: planning baseline, ready for foundation implementation. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The optional Dex adapter is independently gated so it cannot delay useful progress.
+Status: Phase 1 foundation implemented; Phase 2 queue and plan intake is next. Complete slices in order. The first milestone is a reproducible controller that finishes approved tasks unattended using a deterministic fake executor. Then ship a real OpenCode loop and a portable Docker service. The optional Dex adapter is independently gated so it cannot delay useful progress.
 
 ## 1. Foundation and provenance
 
@@ -10,12 +10,12 @@ Status: planning baseline, ready for foundation implementation. Complete slices 
 
 **Verification:** Go build, tests and vet pass from a clean checkout; CLI help and version return successfully; dependency and runtime matrix documented.
 
-- [ ] Initialize Go module and `cmd/forge`; add `version`, `help`, `doctor` commands and config validation, with a fixture-based doctor test.
-- [ ] Set up pinned Go/tool dependencies and GitHub Actions for build, test, vet, race where supported and secret/dependency scanning.
-- [ ] Implement structured errors, redacted logger and configuration defaults with tests for invalid settings and secret masking.
-- [ ] Document installed Dex provenance: authoritative source, current license, supported platforms, checksum and installation path; record unresolved evidence as an explicit optional adapter blocker. Do not redistribute Dex.
-- [ ] Select and pin a supported OpenCode release and capture its CLI/version/permission compatibility using help and source documentation. Record version, license/source and update policy.
-- [ ] Update verification script and document the exact foundation commands.
+- [x] Initialize Go module and `cmd/forge`; add `version`, `help`, `doctor` commands and config validation, with a fixture-based doctor test.
+- [x] Set up pinned Go/tool dependencies and GitHub Actions for build, test, vet, race where supported and secret/dependency scanning.
+- [x] Implement structured errors, redacted logger and configuration defaults with tests for invalid settings and secret masking.
+- [x] Document Dex provenance, pinned MIT-licensed source and tested installation path; record unavailable original release checksum and unresolved OpenCode V2 adapter compatibility. Do not redistribute Dex.
+- [x] Select and pin a supported OpenCode release and capture its CLI/version/permission compatibility using help and source documentation. Record version, license/source and update policy.
+- [x] Update verification script and document the exact foundation commands.
 
 ## 2. Durable queue and plan intake
 
