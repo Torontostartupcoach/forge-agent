@@ -40,6 +40,24 @@ func Decode(reader io.Reader, target any) error {
 func Handler(store *queue.Store, token string) http.Handler {
 	mux := http.NewServeMux()
 	dashboard := Dashboard(store, token)
+	mux.HandleFunc("POST /v1/campaigns", func(w http.ResponseWriter, r *http.Request) {
+		var manifest queue.CampaignManifest
+		if err := Decode(r.Body, &manifest); err != nil {
+			respond(w, nil, err)
+			return
+		}
+		campaign, err := store.CreateCampaign(r.Context(), manifest)
+		respond(w, campaign, err)
+	})
+	mux.HandleFunc("GET /v1/campaigns", func(w http.ResponseWriter, r *http.Request) {
+		campaigns, err := store.Campaigns(r.Context())
+		respond(w, campaigns, err)
+	})
+	mux.HandleFunc("GET /v1/campaigns/{id}", func(w http.ResponseWriter, r *http.Request) {
+		campaign, err := store.Campaign(r.Context(), r.PathValue("id"))
+		respond(w, campaign, err)
+	})
+
 	mux.HandleFunc("POST /v1/repositories", func(w http.ResponseWriter, r *http.Request) {
 		var request queue.RegisterRequest
 		if err := Decode(r.Body, &request); err != nil {

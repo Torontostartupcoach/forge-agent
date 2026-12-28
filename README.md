@@ -80,3 +80,7 @@ See the [release candidate and soak guide](docs/RELEASE.md) and [security report
 ## License
 
 [MIT](LICENSE) applies to original Forge materials in this repository. External tools and dependencies retain their own licenses. See the provenance gate in the implementation plan for the optional Dex adapter.
+
+## Native build campaigns
+
+See [campaigns](docs/CAMPAIGNS.md) for the six prepared starter guides, persistent queue, free-model build plans, recovery, independent checks and source packaging.

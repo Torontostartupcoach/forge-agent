@@ -12,6 +12,20 @@ COPY scripts/collect-licenses.sh ./scripts/collect-licenses.sh
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/Torontostartupcoach/forge-agent/internal/cli.Version=$FORGE_VERSION" -o /out/forge ./cmd/forge \
     && ./scripts/collect-licenses.sh /out/forge /out/licenses
 
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS campaign-scanner
+ARG TARGETOS
+ARG TARGETARCH
+COPY scripts/collect-licenses.sh /collect-licenses.sh
+RUN go mod download -json github.com/zricethezav/gitleaks/v8@v8.30.1 > /tmp/scanner-module.json \
+    && grep -F 'h1:PmEvCfVI7ti9dV3s5aMZUY7sS2GxRvG3yzih7E+cS3w=' /tmp/scanner-module.json \
+    && cp -a "$(go env GOMODCACHE)/github.com/zricethezav/gitleaks/v8@v8.30.1" /scanner-src \
+    && chmod -R u+w /scanner-src
+WORKDIR /scanner-src
+RUN mkdir /scanner && go mod download \
+    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -trimpath -ldflags="-s -w -X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1" -o /scanner/gitleaks . \
+    && cp LICENSE /scanner/LICENSE \
+    && /collect-licenses.sh /scanner/gitleaks /scanner/notices
+
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 forge && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin forge \
@@ -31,6 +45,9 @@ RUN FORGE_TOOL_DIR=/opt/forge/tools /opt/forge/scripts/install-opencode.sh \
 COPY LICENSES/opencode-2.6.7.txt /usr/share/licenses/forge/opencode-2.6.7.txt
 
 FROM runtime AS controller
+COPY --from=campaign-scanner /scanner/gitleaks /usr/local/bin/gitleaks
+COPY --from=campaign-scanner /scanner/LICENSE /usr/share/licenses/forge/gitleaks-LICENSE
+COPY --from=campaign-scanner /scanner/notices /usr/share/licenses/forge/gitleaks-dependencies
 COPY --from=build /out/forge /usr/local/bin/forge
 COPY LICENSE /usr/share/licenses/forge/LICENSE
 COPY --from=build /out/licenses /usr/share/licenses/forge/dependencies

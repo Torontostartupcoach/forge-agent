@@ -1,0 +1,21 @@
+# Software Inventory and Update Review
+
+## Product goal
+A deployable read-only software inventory viewer with offline fixtures.
+
+## Runtime and user interface
+Use Python 3 standard library only, SQLite when persistence is required, plain HTML/CSS/JavaScript served on loopback. No dependency downloads, external APIs, authentication claims, production/customer data, or external publication. Preserve the included MIT license. Primary deliverable app.py; keep README with installation, all workflow examples, test command, data directory, backup/restore and limitations. Use an accessible, practical responsive UI: heading, clear labels, keyboard navigation, actionable errors and visible results. All state goes into the explicitly provided database path, not the source directory. No secrets or generated archives committed.
+
+## Interface contract
+CLI: python3 -I app.py --db PATH OPERATION JSON_ARGUMENT. JSON-only stdout; error objects use an error field, no tracebacks for user mistakes. One process per call, preserving SQLite state between calls.
+Web: python3 -I app.py --db PATH serve PORT, HTTP loopback GET / returns HTML with product title; POST /api/OPERATION takes JSON and returns the same JSON contract as CLI. Build real interactive controls for the named workflows, not a static demo. Return content type application/json for POST. Escape untrusted user data.
+
+Implement import with items array (host,type,name,installed,available,stale optional). list returns items with status update/current/unknown/stale and original fields. identity host/type/name, idempotent import and note persistence. note takes host,type,name,note. export returns same items as list; list filters optional host and status. Use numeric semantic version comparison, unknown for unsupported. No upgrades or machine scanning.
+
+## Ordered work
+1. Implement data model and CLI API; make all independent functional checks pass.
+2. Implement HTTP UI and functional API routes, error handling and accessibility. Keep all previous behavior.
+3. Complete installation, backup/restore notes, demo examples and own regression tests; pass independent final archive-installed CLI and HTTP checks. Record limitations.
+
+## Completion
+All mandatory contracts pass from a fresh source archive; state persists across CLI process restarts; actual web endpoint passes independent HTTP checks; source has README, LICENSE and app.py; source package is scanned by Forge and available by digest. Keep app and fixtures small. No unverified claim of release, legal compliance, security certification or production integration.

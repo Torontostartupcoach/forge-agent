@@ -569,7 +569,7 @@ func (s *Store) Artifact(ctx context.Context, id, digest string) ([]byte, error)
 	}
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM task_evidence WHERE job_id=? AND (evidence_hash=? OR pack_hash=? OR diff_hash=?))+
-        (SELECT count(*) FROM proofs WHERE job_id=? AND artifact_hash=?)`, id, digest, digest, digest, id, digest).Scan(&count)
+        (SELECT count(*) FROM proofs WHERE job_id=? AND artifact_hash=?)+(SELECT count(*) FROM campaign_projects WHERE job_id=? AND (package_hash=? OR receipt_hash=?))`, id, digest, digest, digest, id, digest, id, digest, digest).Scan(&count)
 	if err != nil {
 		return nil, err
 	}

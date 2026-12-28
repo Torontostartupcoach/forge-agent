@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/Torontostartupcoach/forge-agent/internal/campaignpacks"
 	"github.com/Torontostartupcoach/forge-agent/internal/config"
 	"github.com/Torontostartupcoach/forge-agent/internal/operator"
 	"github.com/Torontostartupcoach/forge-agent/internal/queue"
@@ -17,6 +18,10 @@ import (
 func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.Config, lookup config.Lookup) error {
 	// Validate command shape before touching persistent state.
 	switch args[0] {
+	case "campaign":
+		if !(len(args) == 2 && args[1] == "list") && !(len(args) == 3 && (args[1] == "create" || args[1] == "status")) && !(len(args) == 4 && args[1] == "prepare") {
+			return queue.ErrInvalid
+		}
 	case "repo":
 		if len(args) != 3 || args[1] != "add" {
 			return fmt.Errorf("%w: usage: forge repo add <repository.json>", queue.ErrInvalid)
@@ -65,6 +70,37 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 		return operator.Decode(file, target)
 	}
 	switch args[0] {
+	case "campaign":
+		switch args[1] {
+		case "prepare":
+			m, err := campaignpacks.Prepare(ctx, store, args[2], args[3])
+			if err != nil {
+				return err
+			}
+			return encode(m)
+		case "create":
+			var m queue.CampaignManifest
+			if err := decodeFile(args[2], &m); err != nil {
+				return err
+			}
+			c, err := store.CreateCampaign(ctx, m)
+			if err != nil {
+				return err
+			}
+			return encode(c)
+		case "list":
+			c, err := store.Campaigns(ctx)
+			if err != nil {
+				return err
+			}
+			return encode(c)
+		case "status":
+			c, err := store.Campaign(ctx, args[2])
+			if err != nil {
+				return err
+			}
+			return encode(c)
+		}
 	case "repo":
 		var request queue.RegisterRequest
 		if err := decodeFile(args[2], &request); err != nil {
@@ -163,6 +199,12 @@ func queueCommand(ctx context.Context, args []string, out io.Writer, cfg config.
 		serveCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		var schedulerDone chan error
+		campaignDone := make(chan struct{})
+		go func() {
+			defer close(campaignDone)
+			store.RunCampaigns(serveCtx, func(err error) { fmt.Fprintln(out, "campaign reconciliation failed") })
+		}()
+		defer func() { cancel(); <-campaignDone }()
 		err = operator.Serve(serveCtx, cfg.ListenAddr, store, token, func(address string) {
 			fmt.Fprintf(out, "Forge API listening on http://%s (operator.token stored in data directory)\n", address)
 			if len(args) == 2 {

@@ -24,6 +24,9 @@ Usage:
   forge doctor [--json]
   forge repo add <repository.json>
   forge submit <plan.json>
+  forge campaign prepare <new-source-directory> <free-model>
+  forge campaign create <manifest.json>
+  forge campaign list | status <campaign-id>
   forge jobs list
   forge status <job-id>
   forge logs <job-id>
@@ -103,7 +106,7 @@ func Run(ctx context.Context, args []string, output, errorOutput io.Writer, look
 		if err := containerCommand(ctx, args[0], output, cfg, lookup); err != nil {
 			return fail("container_runtime", err.Error(), 1)
 		}
-	case "repo", "submit", "jobs", "status", "serve", "queue", "logs", "proof", "artifact":
+	case "repo", "submit", "jobs", "status", "serve", "queue", "logs", "proof", "artifact", "campaign":
 		cfg, err := config.Load(lookup)
 		if err != nil {
 			return fail("invalid_config", err.Error(), 2)

@@ -47,6 +47,7 @@ services:
     mem_limit: 512m
     environment:
       FORGE_WORKER_COUNT: '2'
+      FORGE_AUTO_RECOVER: ${FORGE_AUTO_RECOVER:-0}
       FORGE_LANE_1_SOCKET: /run/forge/lane1/worker.sock
       FORGE_LANE_2_SOCKET: /run/forge/lane2/worker.sock
       FORGE_LANE_1_MODEL: ${FORGE_LANE_1_MODEL-opencode/deepseek-v4.1-flash-free}
@@ -77,6 +78,7 @@ services:
         FORGE_REVISION: ${FORGE_REVISION:-unknown}
     environment:
       FORGE_WORKER_COUNT: '1'
+      FORGE_AUTO_RECOVER: ${FORGE_AUTO_RECOVER:-0}
       FORGE_WORKER_SOCKET: /run/forge/lane/worker.sock
       FORGE_MODEL: ${FORGE_LANE_1_MODEL-opencode/deepseek-v4.1-flash-free}
       FORGE_FREE_MAX_STEPS: ${FORGE_FREE_MAX_STEPS:-4}
@@ -88,6 +90,7 @@ services:
     <<: *worker
     environment:
       FORGE_WORKER_COUNT: '1'
+      FORGE_AUTO_RECOVER: ${FORGE_AUTO_RECOVER:-0}
       FORGE_WORKER_SOCKET: /run/forge/lane/worker.sock
       FORGE_MODEL: ${FORGE_LANE_2_MODEL-opencode/deepseek-v4.1-flash-free}
       FORGE_FREE_MAX_STEPS: ${FORGE_FREE_MAX_STEPS:-4}

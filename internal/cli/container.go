@@ -26,7 +26,8 @@ func configuredLanes(cfg config.Config, lookup config.Lookup) ([]queue.Lane, err
 		if !filepath.IsAbs(socket) {
 			return nil, fmt.Errorf("explicit lane socket required")
 		}
-		lanes = append(lanes, queue.Lane{Socket: socket, Model: model})
+		auto, _ := lookup("FORGE_AUTO_RECOVER")
+		lanes = append(lanes, queue.Lane{Socket: socket, Model: model, AutoRecover: auto == "1" && model != ""})
 	}
 	return lanes, nil
 }
@@ -42,6 +43,19 @@ func containerCommand(ctx context.Context, command string, out io.Writer, cfg co
 			check, cancel := context.WithTimeout(ctx, 3*time.Second)
 			defer cancel()
 			return remote.Health(check)
+		}
+		auto, _ := lookup("FORGE_AUTO_RECOVER")
+		if auto == "1" && cfg.Model != "" {
+			lock, err := os.Open(socket + ".lock")
+			if err != nil {
+				return err
+			}
+			defer lock.Close()
+			if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+				return fmt.Errorf("exclusive lane already occupied")
+			}
+			defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+			remote.Exclusive = true
 		}
 		if cfg.WorkerCount != 1 {
 			return fmt.Errorf("container worker must have one lane")
@@ -128,6 +142,12 @@ func containerCommand(ctx context.Context, command string, out io.Writer, cfg co
 		case <-run.Done():
 			return <-laneDone
 		}
+		campaignDone := make(chan struct{})
+		go func() {
+			defer close(campaignDone)
+			store.RunCampaigns(run, func(err error) { fmt.Fprintln(out, "campaign reconciliation failed") })
+		}()
+		defer func() { cancel(); <-campaignDone }()
 		err = operator.ServeContainer(run, cfg.ListenAddr, store, token, func(address string) {
 			fmt.Fprintf(out, "Forge controller ready on %s (operator.token in data volume)\n", address)
 		})

@@ -83,6 +83,7 @@ type dashboardJob struct {
 }
 
 type dashboardPage struct {
+	Campaigns                                            []queue.Campaign
 	Title, View, CSRF, Error, Notice, Filter, Search     string
 	Paused                                               bool
 	Jobs                                                 []dashboardJob
@@ -329,6 +330,11 @@ func (d dashboard) queuePage(w http.ResponseWriter, r *http.Request) {
 		p.Page = n
 	}
 	jobs, err := d.store.Jobs(r.Context())
+	if err != nil {
+		d.failure(w, r, err)
+		return
+	}
+	p.Campaigns, err = d.store.Campaigns(r.Context())
 	if err != nil {
 		d.failure(w, r, err)
 		return

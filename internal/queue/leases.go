@@ -25,14 +25,19 @@ type Lease struct {
 	Repository Repository
 }
 
-func (s *Store) RegisterWorker(ctx context.Context) (Worker, error) {
+func newWorker() (Worker, error) {
 	var secret [32]byte
 	if _, err := rand.Read(secret[:]); err != nil {
 		return Worker{}, err
 	}
-	credential := hex.EncodeToString(secret[:])
-	worker := Worker{ID: hash(secret[:]), credential: credential}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO workers(id,credential_hash,registered_at) VALUES(?,?,?)", worker.ID, hash([]byte(credential)), now())
+	return Worker{ID: hash(secret[:]), credential: hex.EncodeToString(secret[:])}, nil
+}
+func (s *Store) RegisterWorker(ctx context.Context) (Worker, error) {
+	worker, err := newWorker()
+	if err != nil {
+		return Worker{}, err
+	}
+	_, err = s.db.ExecContext(ctx, "INSERT INTO workers(id,credential_hash,registered_at) VALUES(?,?,?)", worker.ID, hash([]byte(worker.credential)), now())
 	return worker, err
 }
 

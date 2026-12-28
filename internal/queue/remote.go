@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -20,9 +21,13 @@ const remoteLeaseTTL = 6 * time.Second
 
 // The socket mount is the registration capability for a single trusted lane.
 // Its model and overall concurrency limit are assigned by the controller.
-type Lane struct{ Socket, Model string }
+type Lane struct {
+	Socket, Model string
+	AutoRecover   bool
+}
 
 type workerMessage struct {
+	Exclusive                                                                                                     bool
 	Action, WorkerID, Credential, JobID, RepositoryID, TaskID, Target, Classification, Commit, PriceSource, State string
 	Generation, RequestID, Tokens, Spend, Input, Output                                                           int64
 	Ordinal                                                                                                       int
@@ -45,11 +50,12 @@ type workerReply struct {
 // A lane may have at most one current worker registration. The controller's
 // durable claim transaction still enforces the global cap and repo fencing.
 type laneHandler struct {
-	store   *Store
-	model   string
-	cap     int
-	mu      sync.Mutex
-	current Worker
+	store         *Store
+	model         string
+	cap           int
+	mu            sync.Mutex
+	current       Worker
+	exclusiveLane string
 }
 
 func (h *laneHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +107,38 @@ func (h *laneHandler) dispatch(ctx context.Context, m workerMessage) (workerRepl
 	if m.Action == "register" {
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if h.exclusiveLane != "" {
+			if !m.Exclusive {
+				return reply, ErrInvalid
+			}
+			// The private lane must actually be occupied by a lock holder.
+			// Only the trusted worker process has the mount and registration protocol.
+			lock, err := os.Open(h.exclusiveLane + ".lock")
+			if err != nil {
+				return reply, err
+			}
+			locked := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+			if locked == nil {
+				_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+				lock.Close()
+				return reply, ErrConflict
+			}
+			lock.Close()
+			if !errors.Is(locked, syscall.EWOULDBLOCK) && !errors.Is(locked, syscall.EAGAIN) {
+				return reply, locked
+			}
+			worker, err := h.store.registerExclusiveLane(ctx, h.exclusiveLane)
+			if err != nil {
+				return reply, err
+			}
+			h.current = worker
+			reply.Worker = worker
+			reply.Credential = worker.credential
+			return reply, nil
+		}
+		if m.Exclusive {
+			return reply, ErrInvalid
+		}
 		if h.current.ID != "" {
 			var active int
 			if err := h.store.db.QueryRowContext(ctx, "SELECT count(*) FROM leases WHERE worker_id=? AND released_at IS NULL", h.current.ID).Scan(&active); err != nil {
@@ -225,7 +263,21 @@ func (s *Store) ServeLanes(ctx context.Context, lanes []Lane, cap int, ready fun
 		if err := os.Chmod(lane.Socket, 0600); err != nil {
 			return err
 		}
-		servers = append(servers, &http.Server{Handler: &laneHandler{store: s, model: lane.Model, cap: cap}, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 35 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10})
+		exclusiveLane := ""
+		if lane.AutoRecover {
+			lockPath := lane.Socket + ".lock"
+			lock, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDONLY, 0600)
+			if err != nil {
+				return err
+			}
+			lock.Close()
+			info, err := os.Lstat(lockPath)
+			if err != nil || !info.Mode().IsRegular() {
+				return ErrInvalid
+			}
+			exclusiveLane = lane.Socket
+		}
+		servers = append(servers, &http.Server{Handler: &laneHandler{store: s, model: lane.Model, cap: cap, exclusiveLane: exclusiveLane}, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 35 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10})
 	}
 	if err := s.Expire(ctx); err != nil {
 		return err
@@ -255,8 +307,9 @@ func (s *Store) ServeLanes(ctx context.Context, lanes []Lane, cap int, ready fun
 }
 
 type Remote struct {
-	client *http.Client
-	model  string
+	client    *http.Client
+	model     string
+	Exclusive bool
 }
 
 func NewRemote(socket, model string) *Remote {
@@ -325,7 +378,7 @@ func (r *Remote) Health(ctx context.Context) error {
 	return err
 }
 func (r *Remote) RegisterWorker(ctx context.Context) (Worker, error) {
-	p, e := r.call(ctx, workerMessage{Action: "register"})
+	p, e := r.call(ctx, workerMessage{Action: "register", Exclusive: r.Exclusive})
 	p.Worker.credential = p.Credential
 	return p.Worker, e
 }

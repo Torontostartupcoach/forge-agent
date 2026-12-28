@@ -1,0 +1,21 @@
+# AI Builder Café Project Board
+
+## Product goal
+A local read-only board for multi-project community builds.
+
+## Runtime and user interface
+Use Python 3 standard library only, SQLite when persistence is required, plain HTML/CSS/JavaScript served on loopback. No dependency downloads, external APIs, authentication claims, production/customer data, or external publication. Preserve the included MIT license. Primary deliverable app.py; keep README with installation, all workflow examples, test command, data directory, backup/restore and limitations. Use an accessible, practical responsive UI: heading, clear labels, keyboard navigation, actionable errors and visible results. All state goes into the explicitly provided database path, not the source directory. No secrets or generated archives committed.
+
+## Interface contract
+CLI: python3 -I app.py --db PATH OPERATION JSON_ARGUMENT. JSON-only stdout; error objects use an error field, no tracebacks for user mistakes. One process per call, preserving SQLite state between calls.
+Web: python3 -I app.py --db PATH serve PORT, HTTP loopback GET / returns HTML with product title; POST /api/OPERATION takes JSON and returns the same JSON contract as CLI. Build real interactive controls for the named workflows, not a static demo. Return content type application/json for POST. Escape untrusted user data.
+
+import takes projects array {id,state,after,last_seen,label}, events array {id,project}; list returns projects with computed readiness and stale (last_seen compared to supplied as_of, stale after 5 minutes), counts mapping readiness. States accepted, waiting, running, blocked. A waiting job with all dependencies accepted is eligible; missing dependency is blocked. Duplicate events ignored, export/log events preserved. Filter by state. Escape labels in UI. No dispatch/control actions.
+
+## Ordered work
+1. Implement data model and CLI API; make all independent functional checks pass.
+2. Implement HTTP UI and functional API routes, error handling and accessibility. Keep all previous behavior.
+3. Complete installation, backup/restore notes, demo examples and own regression tests; pass independent final archive-installed CLI and HTTP checks. Record limitations.
+
+## Completion
+All mandatory contracts pass from a fresh source archive; state persists across CLI process restarts; actual web endpoint passes independent HTTP checks; source has README, LICENSE and app.py; source package is scanned by Forge and available by digest. Keep app and fixtures small. No unverified claim of release, legal compliance, security certification or production integration.

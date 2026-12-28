@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add persistent native campaigns with six embedded starter guides, independent CLI/HTTP acceptance contracts, restart reconciliation, guarded source packaging and campaign dashboard. Add opt-in exclusive-lane recovery for expired leases with known zero-cost usage.
+
 - Upgrade the pinned container runtime to Debian Trixie, including the worker SQLite security fix for CVE-2025-7458.
 
 - Reclaim finished container lease workspaces after durable proof, add sustained/accelerated soak and native multi-platform candidate scans, embed version/revision and third-party license notices.

@@ -1,0 +1,37 @@
+# Native community build campaigns
+
+Forge can prepare a six-project starter backlog, persist an immutable approved campaign, submit one project at a time through its existing live queue, verify each task against embedded acceptance contracts and produce a checksummed source archive from the accepted Git checkpoint. A project with a failed acceptance or source-package check is blocked; independent pending projects remain eligible. Explicit prerequisites must be accepted before dispatch. Projects in a campaign use separate registered Git repositories; additional groups in one repository belong in the same plan and inherit its verified checkpoint.
+
+## Prepare and approve
+
+Use a fresh deployment and retain its controller-data and approved-sources volumes. Enable exclusive lane recovery on the controller and live workers by setting `FORGE_AUTO_RECOVER=1` before Compose startup. The dedicated lane filesystem lock proves the previous trusted worker no longer owns its lane; an expired lease can then be released and fenced. Recovery of known zero-cost usage requeues the same job. Unresolved usage blocks the job while other work can continue. Legacy and synthetic lanes retain explicit operator recovery.
+
+The worker requires the selected signed-out native OpenCode free route. Verify the live catalog before admission. A host installation needs Python 3.12+ (including safe tar extraction), Git and the Gitleaks scanner available to the controller. Docker workers use pinned Python 3.13 from Debian and the pinned OpenCode CLI.
+
+```sh
+export FORGE_AUTO_RECOVER=1
+docker compose up -d --wait
+docker compose exec -T controller forge queue pause
+docker compose exec -T controller forge campaign prepare /sources/community-builds-v1 opencode/deepseek-v4.1-flash-free > campaign-draft.json
+```
+
+The draft is **unapproved**. Review the six generated repository identities and exact base SHAs, free budgets, guides and immutable check commands. Edit only the top-level approval to true after review, then submit it inside the controller using a private temporary file or the authenticated API. Example for local CLI with the same data directory:
+
+```sh
+forge campaign create campaign-approved.json
+forge campaign list
+forge queue resume
+forge campaign status <campaign-id>
+```
+
+The CLI and authenticated HTTP API support create, list and status; the existing operator dashboard shows campaign progress, model usage, proof/job and package links. The native controller reconciles the campaign once per second. A stable admission key makes submission and admission recording replayable after a controller crash. Upgrade only after clean shutdown and backup. No external heartbeat advances a campaign.
+
+## Contracts and output
+
+The six bundled source guides and independent Python checks are in [the campaign packs](../internal/campaignpacks/packs/). The starter contains only guide and license; the acceptance fixture is carried in the immutable plan, executed from a trusted Python command, and uses a temporary installation extracted from the staged Git tree. CLI and HTTP workflows run against separate temporary SQLite databases. Final regression runs earlier checks again. Tests written by the coding agent may supplement those independent checks.
+
+The controller reconstructs the final verified commit from its durable Git object pack, checks ancestry and archives only its source. It rejects unsafe archive paths/symlinks and scanner override files, requires README/LICENSE/app.py, scans the extracted package with Gitleaks using trusted configuration, and stores the archive under its SHA-256. Missing scanner or failed scan blocks package acceptance. The campaign status records source commit, proof and package digest and usage. Download with `forge artifact <job-id> <package-hash> > project.tar` and independently hash the result. No publication occurs.
+
+The current scope is a Python-standard-library source package and HTTP installation contract. Full browser interaction automation, OCI/binary packaging, general dependency SBOM/vulnerability policy, arbitrary runtime profiles, cross-job base promotion within the same repository, long-check profiles and independent multi-model rerouting are follow-on capabilities; no successful 24-hour trial is claimed here. A settled or unused free-model reservation can resume safely, but an interrupted unknown request remains blocked. Existing per-job wall-time budget still applies. The campaign separately records observed controller time, excludes long observation gaps and marks the duration target reached; it can finish earlier when all projects are accepted.
+
+Do not start a qualification run until the actual deployment and selected free route have been validated, the candidate plans and fixtures approved, and the agreed remaining release gates resolved.
