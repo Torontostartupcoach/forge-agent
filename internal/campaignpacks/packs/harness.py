@@ -97,6 +97,9 @@ with tempfile.TemporaryDirectory() as temp:
                             time.sleep(.05)
                         raise AssertionError("browser form did not produce visible JSON for "+op)
                     exec(contract)
+                    screenshot_path = os.environ.get("FORGE_BROWSER_SMOKE_SCREENSHOT")
+                    if screenshot_path:
+                        pathlib.Path(screenshot_path).write_bytes(base64.b64decode(wd("GET", sid+"/screenshot")))
                     print("Chromium browser workflow contract passed")
                 finally:
                     if sid:

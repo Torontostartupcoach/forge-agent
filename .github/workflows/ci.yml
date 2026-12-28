@@ -78,8 +78,18 @@ jobs:
         env:
           FORGE_DEPLOYMENT_TEST: "1"
         run: |
-          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /work:uid=10001,gid=10001,size=512m --tmpfs /tmp:uid=10001,gid=10001,size=64m -e TMPDIR=/work -v "$PWD:/fixture:ro" --entrypoint python3 forge-worker:local -I /fixture/scripts/campaign-browser-smoke.py /fixture/internal/campaignpacks/packs/harness.py
+          mkdir -p "$RUNNER_TEMP/forge-browser"
+          chmod 777 "$RUNNER_TEMP/forge-browser"
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /work:uid=10001,gid=10001,size=512m --tmpfs /tmp:uid=10001,gid=10001,size=64m -e TMPDIR=/work -e FORGE_BROWSER_SMOKE_SCREENSHOT=/evidence/browser.png -v "$RUNNER_TEMP/forge-browser:/evidence" -v "$PWD:/fixture:ro" --entrypoint python3 forge-worker:local -I /fixture/scripts/campaign-browser-smoke.py /fixture/internal/campaignpacks/packs/harness.py
           go test -v ./internal/queue -run '^TestDeploymentBundleDockerSmoke$'
+      - name: Preserve real Chromium screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: campaign-browser-${{ matrix.arch }}
+          path: ${{ runner.temp }}/forge-browser/browser.png
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Restart, recovery, isolation and backup/restore smoke
         run: python3 scripts/compose-smoke.py --project forge-phase7-ci --no-build --cleanup
       - name: Accelerated continuous-operation soak
