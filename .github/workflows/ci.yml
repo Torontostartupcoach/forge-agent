@@ -70,6 +70,16 @@ jobs:
           docker compose build
           test "$(docker image inspect --format '{{.Architecture}}' forge-controller:local)" = '${{ matrix.arch }}'
           test "$(docker image inspect --format '{{.Architecture}}' forge-worker:local)" = '${{ matrix.arch }}'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Native browser and deployment acceptance smoke
+        env:
+          FORGE_DEPLOYMENT_TEST: "1"
+        run: |
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /work:uid=10001,gid=10001,size=512m --tmpfs /tmp:uid=10001,gid=10001,size=64m -e TMPDIR=/work -v "$PWD:/fixture:ro" --entrypoint python3 forge-worker:local -I /fixture/scripts/campaign-browser-smoke.py /fixture/internal/campaignpacks/packs/harness.py
+          go test -v ./internal/queue -run '^TestDeploymentBundleDockerSmoke$'
       - name: Restart, recovery, isolation and backup/restore smoke
         run: python3 scripts/compose-smoke.py --project forge-phase7-ci --no-build --cleanup
       - name: Accelerated continuous-operation soak
