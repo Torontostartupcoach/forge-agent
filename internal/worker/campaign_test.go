@@ -110,7 +110,7 @@ func TestNativeCampaignPackagesAndTransitions(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if h.Name == "app.py" {
+			if h.Name == "app/app.py" {
 				found = true
 			}
 		}
