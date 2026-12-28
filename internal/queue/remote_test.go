@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -118,5 +119,74 @@ func TestContainerSourceRootRejectsExternalRepository(t *testing.T) {
 	_, err = store.Register(context.Background(), RegisterRequest{Source: outside, Ref: "refs/heads/main", Models: []string{"fixture/model"}})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("outside repository accepted: %v", err)
+	}
+}
+
+func TestRemoteExclusiveRegistrationRequiresLifetimeLock(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	sockets, err := os.MkdirTemp("/tmp", "forge-exclusive-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(sockets)
+	socket := filepath.Join(sockets, "lane.sock")
+	ready := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- store.ServeLanes(ctx, []Lane{{Socket: socket, Model: "opencode/test-free", AutoRecover: true}}, 1, func() { close(ready) })
+	}()
+	select {
+	case <-ready:
+	case err := <-done:
+		t.Fatal(err)
+	}
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	remote := NewRemote(socket, "opencode/test-free")
+	remote.Exclusive = true
+	if _, err = remote.RegisterWorker(ctx); !errors.Is(err, ErrConflict) {
+		t.Fatalf("unlocked worker registered: %v", err)
+	}
+	lock, err := os.Open(socket + ".lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	first, err := remote.RegisterWorker(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contender, err := os.Open(socket + ".lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer contender.Close()
+	if err = syscall.Flock(int(contender.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
+		t.Fatal("two worker lifetime locks active")
+	}
+	if err = lock.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = syscall.Flock(int(contender.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	second, err := remote.RegisterWorker(ctx)
+	if err != nil || first.ID == second.ID {
+		t.Fatalf("lane did not rotate: %v", err)
+	}
+	if _, err = remote.ClaimMode(ctx, first, 1, time.Second, "opencode/test-free"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("old credential accepted: %v", err)
 	}
 }
