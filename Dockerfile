@@ -21,7 +21,7 @@ RUN go mod download -json github.com/zricethezav/gitleaks/v8@v8.30.1 > /tmp/scan
     && cp -a "$(go env GOMODCACHE)/github.com/zricethezav/gitleaks/v8@v8.30.1" /scanner-src \
     && chmod -R u+w /scanner-src
 WORKDIR /scanner-src
-RUN mkdir /scanner && go mod download \
+RUN mkdir /scanner \n    && go get github.com/klauspost/compress@v1.20.2 golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 \n    && go mod download \
     && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -trimpath -ldflags="-s -w -X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1" -o /scanner/gitleaks . \
     && cp LICENSE /scanner/LICENSE \
     && /collect-licenses.sh /scanner/gitleaks /scanner/notices
