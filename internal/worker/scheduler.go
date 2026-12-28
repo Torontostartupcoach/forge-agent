@@ -186,6 +186,14 @@ func (s *Scheduler) execute(parent context.Context, lease queue.Lease) (executio
 			target, classification = s.runTasks(ctx, lease, repo, emit)
 			if target == "retry_wait" {
 				backoff = time.Second
+				if lease.Job.Plan.LiveExecution {
+					switch classification {
+					case "rate_limit":
+						backoff = time.Minute
+					case "transient", "idle_timeout":
+						backoff = 15 * time.Second
+					}
+				}
 			}
 		} else {
 			classification = "worker_state_conflict"
