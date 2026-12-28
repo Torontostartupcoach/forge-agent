@@ -109,12 +109,13 @@ func Prepare(ctx context.Context, s *queue.Store, root, model string) (queue.Cam
 		}
 		cliCheck := check(id, "cli", contract, harness)
 		webCheck := check(id, "web", contract, harness)
+		browserCheck := check(id, "browser", contract, harness)
 		// The instructions tell the model the complete contract. The independent
 		// assertions are compiled from embedded Forge resources, never project files.
 		plan := queue.Plan{RepositoryID: repo.ID, BaseSHA: sha, Approved: true, LiveExecution: true, Model: model, Budget: queue.Budget{MaxAttempts: 5, MaxRequests: 80, MaxTokens: 16000000, MaxSeconds: 21600, MaxSpendMicros: 0}, Tasks: []queue.Task{
 			{ID: "core", Instructions: "Implement CLI/API and persistence for all workflows in README.md. Follow this approved contract: " + string(guide), Verify: [][]string{cliCheck}},
-			{ID: "web", Instructions: "Implement real HTTP interface and interactive UI described in README.md; preserve CLI behavior. Use standard library only.", Verify: [][]string{webCheck}},
-			{ID: "release", Instructions: "Complete factual README quickstart, workflow examples, storage/backup/restore and own tests. Re-run all independent contract requirements. Add no runtime dependencies.", Verify: [][]string{{"python3", "-I", "-c", "from pathlib import Path; assert Path('README.md').is_file(); assert Path('LICENSE').is_file()"}, webCheck}},
+			{ID: "web", Instructions: "Implement real HTTP interface and interactive UI described in README.md; preserve CLI behavior. Use standard library only.", Verify: [][]string{webCheck, browserCheck}},
+			{ID: "release", Instructions: "Complete factual README quickstart, workflow examples, storage/backup/restore and own tests. Re-run all independent contract requirements. Add no runtime dependencies.", Verify: [][]string{{"python3", "-I", "-c", "from pathlib import Path; assert Path('README.md').is_file(); assert Path('LICENSE').is_file()"}}},
 		}}
 		m.Projects = append(m.Projects, queue.CampaignProject{ID: id, Plan: plan})
 	}

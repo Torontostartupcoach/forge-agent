@@ -22,18 +22,20 @@ with tempfile.TemporaryDirectory() as temp:
                 assert node.module.split(".")[0] in allowed, "third-party import requires approved profile"
     for pattern in ("requirements*.txt", "Pipfile*", "poetry.lock", "uv.lock", "package.json"):
         assert not list(app.parent.glob(pattern)), "dependency manifest must use an approved profile"
-    env = {"PATH": os.environ["PATH"], "HOME": temp, "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {"PATH": os.environ["PATH"], "HOME": temp, "TMPDIR": temp, "PYTHONDONTWRITEBYTECODE": "1"}
     def call(op, obj):
         result = subprocess.run([sys.executable, "-I", str(app), "--db", str(db), op, json.dumps(obj)], cwd=app.parent, env=env, capture_output=True, text=True, timeout=3)
         assert result.returncode == 0, (op, result.stderr[-500:])
         return json.loads(result.stdout)
     contract = compile(base64.b64decode("".join(sys.argv[3:])), "<approved contract>", "exec")
-    exec(contract)
-    if sys.argv[1] == "web":
+    if sys.argv[1] != "browser":
+        exec(contract)
+    if sys.argv[1] in ("web", "browser"):
         for name in ("README.md", "LICENSE"):
             assert (app.parent / name).stat().st_size > 0
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0)); port = listener.getsockname()[1]
+        env["FORGE_APP_HOST"] = "0.0.0.0"
         server = subprocess.Popen([sys.executable, "-I", str(app), "--db", str(root / "web-state.sqlite"), "serve", str(port)], cwd=app.parent, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             for _ in range(20):
@@ -57,7 +59,52 @@ with tempfile.TemporaryDirectory() as temp:
                 with response:
                     assert response.headers.get_content_type() == "application/json"
                     return json.loads(response.read())
-            exec(contract)
+            if sys.argv[1] == "web":
+                exec(contract)
+            else:
+                # Real browser form interactions, against a fresh independent DB.
+                with socket.socket() as listener:
+                    listener.bind(("127.0.0.1", 0)); driver_port = listener.getsockname()[1]
+                driver = subprocess.Popen(["chromedriver", "--port=" + str(driver_port), "--allowed-ips=127.0.0.1"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                sid = None
+                def wd(method, path, data=None):
+                    req = urllib.request.Request(f"http://127.0.0.1:{driver_port}" + path, data=None if data is None else json.dumps(data).encode(), headers={"Content-Type":"application/json"}, method=method)
+                    with urllib.request.urlopen(req, timeout=5) as response:
+                        return json.loads(response.read())["value"]
+                try:
+                    for _ in range(30):
+                        try:
+                            wd("GET", "/status")
+                            break
+                        except OSError:
+                            time.sleep(.1)
+                    session = wd("POST", "/session", {"capabilities":{"alwaysMatch":{"browserName":"chrome","goog:chromeOptions":{"binary":"/usr/bin/chromium","args":["--headless","--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--no-first-run","--disable-background-networking","--window-size=1280,900","--user-data-dir="+str(root/"chrome")]}}}})
+                    sid = "/session/" + session["sessionId"]
+                    wd("POST", sid+"/url", {"url":f"http://127.0.0.1:{port}/"})
+                    def element(selector):
+                        return wd("POST", sid+"/element", {"using":"css selector","value":selector})["element-6066-11e4-a52e-4f735466cecf"]
+                    submit = element("#forge-submit")
+                    def call(op, obj):
+                        # Set real form controls with input/change events, then
+                        # use WebDriver's user-level click to submit the form.
+                        wd("POST", sid+"/execute/sync", {"script":"const s=document.querySelector('#forge-operation'), t=document.querySelector('#forge-input'); if(![...s.options].some(o=>o.value===arguments[0])) throw Error('missing operation'); s.value=arguments[0]; s.dispatchEvent(new Event('change',{bubbles:true})); t.value=arguments[1]; t.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('#forge-result').textContent='';", "args":[op,json.dumps(obj)]})
+                        wd("POST", sid+"/element/"+submit+"/click", {})
+                        for _ in range(35):
+                            raw = wd("POST", sid+"/execute/sync", {"script":"const r=document.querySelector('#forge-result'); return r.getClientRects().length ? r.innerText : '';", "args":[]})
+                            if raw:
+                                try: return json.loads(raw)
+                                except ValueError: pass
+                            time.sleep(.05)
+                        raise AssertionError("browser form did not produce visible JSON for "+op)
+                    exec(contract)
+                    print("Chromium browser workflow contract passed")
+                finally:
+                    if sid:
+                        try: wd("DELETE", sid)
+                        except OSError: pass
+                    driver.terminate()
+                    try: driver.wait(timeout=3)
+                    except subprocess.TimeoutExpired: driver.kill(); driver.wait()
         finally:
             server.terminate()
             try: server.wait(timeout=3)

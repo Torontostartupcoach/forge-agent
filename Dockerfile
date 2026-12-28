@@ -38,7 +38,7 @@ WORKDIR /tmp
 # Keep the worker tooling independent of application revisions. Rebuilding
 # Forge should not download and unpack OpenCode again.
 FROM runtime AS worker-tools
-RUN apt-get update && apt-get install -y --no-install-recommends curl python3 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl python3 chromium chromium-driver && rm -rf /var/lib/apt/lists/*
 COPY scripts/install-opencode.sh /opt/forge/scripts/install-opencode.sh
 COPY internal/toolchain/opencode.version internal/toolchain/opencode.sha256 /opt/forge/internal/toolchain/
 RUN FORGE_TOOL_DIR=/opt/forge/tools /opt/forge/scripts/install-opencode.sh \

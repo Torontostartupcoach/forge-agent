@@ -19,3 +19,9 @@ import takes projects array {id,state,after,last_seen,label}, events array {id,p
 
 ## Completion
 All mandatory contracts pass from a fresh source archive; state persists across CLI process restarts; actual web endpoint passes independent HTTP checks; source has README, LICENSE and app.py; source package is scanned by Forge and available by digest. Keep app and fixtures small. No unverified claim of release, legal compliance, security certification or production integration.
+
+## Browser acceptance and Docker installation
+
+The independent Forge browser test uses actual Chromium form submissions for every operation in the contract. Include an accessible form with a select element id="forge-operation" whose option values are the operation names, a labeled textarea id="forge-input" accepting a JSON object, a submit button id="forge-submit", and a visible result element id="forge-result". On each submit clear its previous content immediately, send the selected operation and parsed input to the real HTTP API, and display the returned JSON in that result element. Use textContent, not HTML insertion. These controls may supplement more polished guided workflows. Every tested response must match the CLI contract, including structured errors.
+
+The serve command defaults to 127.0.0.1. Honor environment variable FORGE_APP_HOST=0.0.0.0 for the isolated Docker deployment; use the specified database path and port. Do not add a Dockerfile or dependencies. Forge creates the deployment recipe around the verified source.

@@ -116,7 +116,11 @@ func (s *Store) packageCampaignProject(ctx context.Context, id string) (string, 
 	if err = scan.Run(); err != nil {
 		return "", "", "", "", fmt.Errorf("package secret scan failed or unavailable")
 	}
-	digest, err := s.putArtifact(id, archive.Bytes())
+	bundle, err := deploymentBundle(root)
+	if err != nil {
+		return "", "", "", "", err
+	}
+	digest, err := s.putArtifact(id, bundle)
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -159,10 +163,10 @@ func (s *Store) packageCampaignProject(ctx context.Context, id string) (string, 
 	receipt := map[string]any{
 		"source_sbom": bom, "sbom_scope": "packaged source files; runtime dependencies assessed separately",
 		"schema": 1, "job_id": id, "source_commit": p.ResultSHA, "base_commit": p.BaseSHA, "plan_hash": p.PlanHash,
-		"proof_sha256": proof.ArtifactHash, "package_sha256": digest, "format": "git-source-tar", "files": files,
+		"proof_sha256": proof.ArtifactHash, "package_sha256": digest, "format": "forge-python-compose-tar", "source_archive_sha256": hash(archive.Bytes()), "files": files,
 		"secret_scan": "gitleaks-pass", "model": p.Model, "usage": p.Usage,
-		"installation_evidence":        "approved final task checks in proof",
-		"runtime_vulnerability_review": "separate deployment image gate",
+		"installation_evidence":        "approved final task CLI, HTTP and Chromium checks in proof; pinned Docker Compose recipe",
+		"runtime_vulnerability_review": "separate deployment image gate; actual image build is not established by source acceptance",
 	}
 	body, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
