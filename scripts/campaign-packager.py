@@ -81,7 +81,18 @@ def verify(payload, digest, campaign_id, state):
                     "Path('/data/.forge-volume-check').write_text('forge-volume-check')"], root)
             before = docker(["inspect", "--format", "{{.State.StartedAt}}", container], root)
             docker(compose + ["restart", "app"], root)
-            docker(compose + ["up", "-d", "--wait", "--wait-timeout", "90"], root)
+            # A second compose up may recreate the container, obscuring a
+            # genuine restart. Wait for health of the same container ID.
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                status = docker(["inspect", "--format", "{{.State.Health.Status}}", container], root)
+                if status == "healthy":
+                    break
+                if status == "unhealthy":
+                    raise ValueError("container unhealthy after restart")
+                time.sleep(1)
+            else:
+                raise ValueError("container did not become healthy after restart")
             after = docker(["inspect", "--format", "{{.State.StartedAt}}", container], root)
             if before == after:
                 raise ValueError("restart not observed")
