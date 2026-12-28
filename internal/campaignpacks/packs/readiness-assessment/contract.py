@@ -11,3 +11,13 @@ assert call("export",{"session_id":mid["session_id"]})["score"]==50
 bad=answer(0);bad["answers"]["data"]=[5,0,0,0];assert "error" in call("assess",bad)
 bad=answer(0);del bad["answers"]["people"];assert "error" in call("assess",bad)
 call("delete",{"session_id":low["session_id"]});assert "error" in call("get",{"session_id":low["session_id"]})
+
+# Additional generated cases exercise the complete scoring function.
+import random
+rng=random.Random(418)
+for _ in range(4):
+    answers={c:[rng.randrange(5) for i in range(4)] for c in cats}
+    result=call("assess",{"answers":answers})
+    expected=sum(sum(v) for v in answers.values())*100/80
+    assert abs(result["score"]-expected)<=0.005
+    assert all(abs(result["categories"][c]-sum(answers[c])*100/16)<=0.005 for c in cats)

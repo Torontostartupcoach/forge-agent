@@ -7,3 +7,6 @@ call("note",{"host":"A","type":"app","name":"Alpha","note":"review Friday"})
 call("import",{"items":items})
 assert call("list",{"host":"A","status":"update"})["items"][0]["note"]=="review Friday"
 assert call("export",{})["items"]==call("list",{})["items"]
+
+call("import",{"items":[{"host":"C","type":"app","name":"Delta","installed":"2.0.0","available":"1.9.9"}]})
+assert call("list",{"host":"C"})["items"][0]["status"]=="current"

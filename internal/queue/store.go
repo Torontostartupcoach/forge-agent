@@ -30,6 +30,9 @@ var migration4 string
 //go:embed migration5.sql
 var migration5 string
 
+//go:embed migration6.sql
+var migration6 string
+
 type Store struct {
 	db        *sql.DB
 	directory string
@@ -81,7 +84,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version < 0 || version > 5 {
+	if version < 0 || version > 6 {
 		return fmt.Errorf("unsupported database schema version %d", version)
 	}
 	if version == 0 {
@@ -112,7 +115,13 @@ func (s *Store) migrate(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, migration5); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=5"); err != nil {
+		version = 5
+	}
+	if version == 5 {
+		if _, err := tx.ExecContext(ctx, migration6); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=6"); err != nil {
 			return err
 		}
 	}

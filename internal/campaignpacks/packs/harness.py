@@ -1,4 +1,4 @@
-import base64, json, os, pathlib, socket, subprocess, sys, tarfile, tempfile, time, urllib.request, urllib.error, io
+import ast, base64, json, os, pathlib, socket, subprocess, sys, tarfile, tempfile, time, urllib.request, urllib.error, io
 # The approved command embeds this harness and contract outside editable files.
 with tempfile.TemporaryDirectory() as temp:
     root = pathlib.Path(temp)
@@ -10,6 +10,18 @@ with tempfile.TemporaryDirectory() as temp:
     app = root / "install" / "app.py"
     db = root / "state.sqlite"
     assert app.is_file()
+    # The starter profile has no third-party Python requirements. Check static
+    # imports against this runtime's standard library and local source modules.
+    local_modules = {p.stem for p in app.parent.glob("*.py")} | {p.name for p in app.parent.iterdir() if p.is_dir()}
+    allowed = sys.stdlib_module_names | local_modules
+    for path in app.parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                assert all(alias.name.split(".")[0] in allowed for alias in node.names), "third-party import requires approved profile"
+            if isinstance(node, ast.ImportFrom) and node.level == 0:
+                assert node.module.split(".")[0] in allowed, "third-party import requires approved profile"
+    for pattern in ("requirements*.txt", "Pipfile*", "poetry.lock", "uv.lock", "package.json"):
+        assert not list(app.parent.glob(pattern)), "dependency manifest must use an approved profile"
     env = {"PATH": os.environ["PATH"], "HOME": temp, "PYTHONDONTWRITEBYTECODE": "1"}
     def call(op, obj):
         result = subprocess.run([sys.executable, "-I", str(app), "--db", str(db), op, json.dumps(obj)], cwd=app.parent, env=env, capture_output=True, text=True, timeout=3)
@@ -50,4 +62,4 @@ with tempfile.TemporaryDirectory() as temp:
             server.terminate()
             try: server.wait(timeout=3)
             except subprocess.TimeoutExpired: server.kill(); server.wait()
-print("Independent staged-package contract passed")
+print("Independent staged-package contract passed; Python", sys.version.split()[0])

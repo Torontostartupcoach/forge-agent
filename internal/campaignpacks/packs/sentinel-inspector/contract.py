@@ -9,3 +9,7 @@ assert call("inspect",dict(packet,checks=[{"id":"build","required":True,"exit_co
 assert call("inspect",dict(packet,attempts=[packet["attempts"][0]]*2))["verdict"]=="rejected"
 assert call("inspect",dict(packet,artifacts=[dict(item,path="../secret")]))["verdict"]=="rejected"
 assert call("inspect",dict(packet,schema=999))["verdict"]=="rejected"
+
+alternate={"path":"evidence.json","content":"{\"ok\":true}","sha256":hashlib.sha256(b'{"ok":true}').hexdigest()}
+assert call("inspect",dict(packet,artifacts=[alternate]))["verdict"]=="accepted"
+assert call("inspect",dict(packet,artifacts=[alternate,alternate]))["verdict"]=="rejected"

@@ -8,3 +8,7 @@ assert r["audit_delta"]==5
 assert r==call("compare",{"prior":prior,"current":current})
 assert "error" in call("compare",{"prior":prior,"current":dict(current,property="other.test")})
 assert "error" in call("compare",{"prior":prior,"current":dict(current,start="2026-01-07")})
+
+worse=dict(current,queries=[dict(current["queries"][0],clicks=60,position=12)])
+r=call("compare",{"prior":prior,"current":worse}); a=next(row for row in r["rows"] if row["query"]=="automation")
+assert a["click_delta"]==-60 and a["click_percent"]==-50 and a["position_improvement"]==-2

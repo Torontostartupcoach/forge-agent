@@ -10,7 +10,7 @@ Use Python 3 standard library only, SQLite when persistence is required, plain H
 CLI: python3 -I app.py --db PATH OPERATION JSON_ARGUMENT. JSON-only stdout; error objects use an error field, no tracebacks for user mistakes. One process per call, preserving SQLite state between calls.
 Web: python3 -I app.py --db PATH serve PORT, HTTP loopback GET / returns HTML with product title; POST /api/OPERATION takes JSON and returns the same JSON contract as CLI. Build real interactive controls for the named workflows, not a static demo. Return content type application/json for POST. Escape untrusted user data.
 
-Implement import with items array (host,type,name,installed,available,stale optional). list returns items with status update/current/unknown/stale and original fields. identity host/type/name, idempotent import and note persistence. note takes host,type,name,note. export returns same items as list; list filters optional host and status. Use numeric semantic version comparison, unknown for unsupported. No upgrades or machine scanning.
+Implement import with items array (host,type,name,installed,available,stale optional). list returns items with status update/current/unknown/stale and original fields. identity host/type/name, idempotent import and note persistence. note takes host,type,name,note. export returns same items as list; list filters optional host and status. Use numeric semantic version comparison, unknown for unsupported; installed newer than available is current. No upgrades or machine scanning.
 
 ## Ordered work
 1. Implement data model and CLI API; make all independent functional checks pass.

@@ -106,7 +106,7 @@ func TestClaimFencingRecoveryAndPause(t *testing.T) {
 	}
 }
 
-func TestMigrationOneToFive(t *testing.T) {
+func TestMigrationOneToSix(t *testing.T) {
 	ctx := context.Background()
 	data := t.TempDir()
 	db, err := sql.Open("sqlite", filepath.Join(data, "forge.sqlite"))
@@ -131,7 +131,7 @@ func TestMigrationOneToFive(t *testing.T) {
 	}
 	defer store.Close()
 	var version int
-	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 5 {
+	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 6 {
 		t.Fatalf("schema version %d %v", version, err)
 	}
 	if _, err := store.RegisterWorker(ctx); err != nil {

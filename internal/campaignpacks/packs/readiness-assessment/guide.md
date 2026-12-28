@@ -10,7 +10,7 @@ Use Python 3 standard library only, SQLite when persistence is required, plain H
 CLI: python3 -I app.py --db PATH OPERATION JSON_ARGUMENT. JSON-only stdout; error objects use an error field, no tracebacks for user mistakes. One process per call, preserving SQLite state between calls.
 Web: python3 -I app.py --db PATH serve PORT, HTTP loopback GET / returns HTML with product title; POST /api/OPERATION takes JSON and returns the same JSON contract as CLI. Build real interactive controls for the named workflows, not a static demo. Return content type application/json for POST. Escape untrusted user data.
 
-Five categories (strategy,data,processes,people,governance); each has four questions with integer answers 0–4. assess takes {"answers": {category:[four integer answers]}} returns session_id, score (0–100), categories mapping percentage scores, recommendations and question_version. Reject missing/duplicate/out-of-range/noninteger values with error. get and export by session_id return stored result; delete removes session. No CRM or email. UI provides all 20 inputs and results.
+Five categories (strategy,data,processes,people,governance); each has four questions with integer answers 0–4. assess takes {"answers": {category:[four integer answers]}} returns session_id, score (0–100), categories mapping percentage scores, recommendations and question_version. Round scores to at most two decimal places. Reject missing/duplicate/out-of-range/noninteger values with error. get and export by session_id return stored result; delete removes session. No CRM or email. UI provides all 20 inputs and results.
 
 ## Ordered work
 1. Implement data model and CLI API; make all independent functional checks pass.

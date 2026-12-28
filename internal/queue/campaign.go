@@ -33,6 +33,9 @@ type CampaignEntry struct {
 	Usage       *UsageTotals `json:"usage,omitempty"`
 }
 type Campaign struct {
+	ActiveSeconds    int64            `json:"active_seconds"`
+	PackagingSeconds int64            `json:"packaging_seconds"`
+	WaitingSeconds   int64            `json:"waiting_seconds"`
 	ID               string           `json:"id"`
 	Manifest         CampaignManifest `json:"manifest"`
 	CreatedAt        string           `json:"created_at"`
@@ -116,7 +119,7 @@ func (s *Store) CreateCampaign(ctx context.Context, m CampaignManifest) (Campaig
 func (s *Store) Campaign(ctx context.Context, id string) (Campaign, error) {
 	c := Campaign{ID: id, State: "running", UsageKnown: true}
 	var body string
-	err := s.db.QueryRowContext(ctx, "SELECT manifest_json,created_at,observed_seconds,updated_at FROM campaigns WHERE id=?", id).Scan(&body, &c.CreatedAt, &c.ObservedSeconds, &c.UpdatedAt)
+	err := s.db.QueryRowContext(ctx, "SELECT manifest_json,created_at,observed_seconds,updated_at,active_seconds,packaging_seconds,waiting_seconds FROM campaigns WHERE id=?", id).Scan(&body, &c.CreatedAt, &c.ObservedSeconds, &c.UpdatedAt, &c.ActiveSeconds, &c.PackagingSeconds, &c.WaitingSeconds)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, ErrNotFound
 	}
@@ -268,7 +271,21 @@ func (s *Store) TickCampaigns(ctx context.Context, observed int64) error {
 			states[p.ID] = p.State
 		}
 		if c.State == "running" && observed > 0 {
-			if _, err = s.db.ExecContext(ctx, "UPDATE campaigns SET observed_seconds=observed_seconds+?,updated_at=? WHERE id=?", observed, now(), c.ID); err != nil {
+			active, packaging, waiting := int64(0), int64(0), observed
+			for _, p := range c.Projects {
+				switch p.State {
+				case "preparing", "running", "verifying", "cancelling":
+					active = observed
+					waiting = 0
+				case "packaging":
+					packaging = observed
+					waiting = 0
+				}
+			}
+			if active > 0 {
+				packaging = 0
+			}
+			if _, err = s.db.ExecContext(ctx, "UPDATE campaigns SET observed_seconds=observed_seconds+?,active_seconds=active_seconds+?,packaging_seconds=packaging_seconds+?,waiting_seconds=waiting_seconds+?,updated_at=? WHERE id=?", observed, active, packaging, waiting, now(), c.ID); err != nil {
 				return err
 			}
 		}

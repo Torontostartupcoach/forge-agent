@@ -60,7 +60,7 @@ func TestCampaignPersistsAndAdvancesIndependentWork(t *testing.T) {
 		t.Fatalf("duplicate admission: %d %v", len(jobs), err)
 	}
 	c, err = s.Campaign(ctx, c.ID)
-	if err != nil || c.ObservedSeconds != 7 {
+	if err != nil || c.ObservedSeconds != 7 || c.WaitingSeconds != 7 || c.ActiveSeconds != 0 || c.PackagingSeconds != 0 {
 		t.Fatal("observed time not persisted")
 	}
 	if _, err = s.Cancel(ctx, first); err != nil {

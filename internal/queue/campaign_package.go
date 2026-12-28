@@ -149,7 +149,15 @@ func (s *Store) packageCampaignProject(ctx context.Context, id string) (string, 
 	}
 	// Machine-readable source receipt. The project contracts use the pinned
 	// stdlib profile; deployment/runtime CVEs remain a separate image gate.
+	components := []map[string]any{}
+	for _, file := range files {
+		components = append(components, map[string]any{"type": "file", "name": file.Path, "hashes": []map[string]string{{"alg": "SHA-256", "content": file.SHA256}}})
+	}
+	bom := map[string]any{"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1,
+		"metadata":   map[string]any{"component": map[string]any{"type": "application", "name": "Forge campaign source", "version": p.ResultSHA, "hashes": []map[string]string{{"alg": "SHA-256", "content": digest}}}},
+		"components": components}
 	receipt := map[string]any{
+		"source_sbom": bom, "sbom_scope": "packaged source files; runtime dependencies assessed separately",
 		"schema": 1, "job_id": id, "source_commit": p.ResultSHA, "base_commit": p.BaseSHA, "plan_hash": p.PlanHash,
 		"proof_sha256": proof.ArtifactHash, "package_sha256": digest, "format": "git-source-tar", "files": files,
 		"secret_scan": "gitleaks-pass", "model": p.Model, "usage": p.Usage,
