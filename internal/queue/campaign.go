@@ -16,21 +16,23 @@ type CampaignProject struct {
 	Plan  Plan     `json:"plan"`
 }
 type CampaignManifest struct {
-	Name          string            `json:"name"`
-	Approved      bool              `json:"approved"`
-	TargetSeconds int64             `json:"target_seconds"`
-	Projects      []CampaignProject `json:"projects"`
+	Name              string            `json:"name"`
+	Approved          bool              `json:"approved"`
+	TargetSeconds     int64             `json:"target_seconds"`
+	RequireDeployment bool              `json:"require_deployment,omitempty"`
+	Projects          []CampaignProject `json:"projects"`
 }
 type CampaignEntry struct {
-	ID          string       `json:"id"`
-	JobID       string       `json:"job_id,omitempty"`
-	State       string       `json:"state"`
-	PackageHash string       `json:"package_hash,omitempty"`
-	ProofHash   string       `json:"proof_hash,omitempty"`
-	ReceiptHash string       `json:"receipt_hash,omitempty"`
-	ResultSHA   string       `json:"result_sha,omitempty"`
-	Error       string       `json:"error,omitempty"`
-	Usage       *UsageTotals `json:"usage,omitempty"`
+	ID          string            `json:"id"`
+	JobID       string            `json:"job_id,omitempty"`
+	State       string            `json:"state"`
+	PackageHash string            `json:"package_hash,omitempty"`
+	ProofHash   string            `json:"proof_hash,omitempty"`
+	ReceiptHash string            `json:"receipt_hash,omitempty"`
+	ResultSHA   string            `json:"result_sha,omitempty"`
+	Error       string            `json:"error,omitempty"`
+	Deployment  *DeploymentReport `json:"deployment,omitempty"`
+	Usage       *UsageTotals      `json:"usage,omitempty"`
 }
 type Campaign struct {
 	ActiveSeconds    int64            `json:"active_seconds"`
@@ -132,16 +134,23 @@ func (s *Store) Campaign(ctx context.Context, id string) (Campaign, error) {
 	if err = json.Unmarshal([]byte(body), &c.Manifest); err != nil {
 		return c, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT project_id,coalesce(job_id,''),package_hash,proof_hash,receipt_hash,result_sha,error
+	rows, err := s.db.QueryContext(ctx, `SELECT project_id,coalesce(job_id,''),package_hash,proof_hash,receipt_hash,result_sha,error,deployment_json
  FROM campaign_projects WHERE campaign_id=? ORDER BY position`, id)
 	if err != nil {
 		return c, err
 	}
 	for rows.Next() {
 		var p CampaignEntry
-		if err = rows.Scan(&p.ID, &p.JobID, &p.PackageHash, &p.ProofHash, &p.ReceiptHash, &p.ResultSHA, &p.Error); err != nil {
+		var deployment string
+		if err = rows.Scan(&p.ID, &p.JobID, &p.PackageHash, &p.ProofHash, &p.ReceiptHash, &p.ResultSHA, &p.Error, &deployment); err != nil {
 			rows.Close()
 			return c, err
+		}
+		if deployment != "" {
+			if err = json.Unmarshal([]byte(deployment), &p.Deployment); err != nil {
+				rows.Close()
+				return c, err
+			}
 		}
 		c.Projects = append(c.Projects, p)
 	}
@@ -193,8 +202,12 @@ func (s *Store) Campaign(ctx context.Context, id string) (Campaign, error) {
 			if _, error := s.readArtifact(p.JobID, p.ReceiptHash); error != nil {
 				return c, error
 			}
-			p.State = "accepted"
-			accepted++
+			if c.Manifest.RequireDeployment && p.Deployment == nil {
+				p.State = "deployment_pending"
+			} else {
+				p.State = "accepted"
+				accepted++
+			}
 		}
 		if p.JobID == "" {
 			for _, dep := range spec.After {
@@ -277,7 +290,7 @@ func (s *Store) TickCampaigns(ctx context.Context, observed int64) error {
 				case "preparing", "running", "verifying", "cancelling":
 					active = observed
 					waiting = 0
-				case "packaging":
+				case "packaging", "deployment_pending":
 					packaging = observed
 					waiting = 0
 				}

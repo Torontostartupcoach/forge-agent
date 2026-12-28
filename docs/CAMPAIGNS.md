@@ -11,6 +11,7 @@ The worker requires the selected signed-out native OpenCode free route. Verify t
 ```sh
 export FORGE_AUTO_RECOVER=1
 docker compose up -d --wait
+# Start the host-side packager before resuming the campaign (see below).
 docker compose exec -T controller forge queue pause
 docker compose exec -T controller forge campaign prepare /sources/community-builds-v1 opencode/deepseek-v4.1-flash-free > campaign-draft.json
 ```
@@ -32,6 +33,20 @@ The six bundled source guides and independent Python checks are in [the campaign
 
 The controller reconstructs the final verified commit from its durable Git object pack, checks ancestry and archives only its source. It rejects unsafe archive paths/symlinks and scanner override files, requires README/LICENSE/app.py, scans the extracted package with Gitleaks using trusted configuration, and generates a pinned Python Docker Compose deployment tar containing the verified app under app/, INSTALL.md, Dockerfile and compose.yaml, then stores the bundle under its SHA-256 with a downloadable receipt and CycloneDX source-file inventory. The embedded contracts also validate static imports against Python standard library and local modules; third-party dependency manifests require a separate approved runtime profile. Missing scanner or failed scan blocks package acceptance. The campaign status records source commit, proof and package digest and usage. Download with `forge artifact <job-id> <package-hash> > project.tar` and independently hash the result. No publication occurs.
 
-The current profile produces a Python-standard-library Compose deployment bundle and verifies actual Chromium interactions with the fresh staged installation. Extract the tar into a new directory and run docker compose up -d --build --wait. The included Dockerfile pins the Python base image by digest; Compose publishes only on loopback and persists SQLite in the state volume. Per-project OCI image construction and vulnerability assessment remain separate release gates, as do arbitrary runtime profiles and independent multi-model rerouting; no successful 24-hour trial is claimed here. A settled or unused free-model reservation can resume safely, but an interrupted unknown request remains blocked. Existing per-job wall-time budget still applies. The campaign separately records observed controller time with separate active/building, packaging and waiting counters, excludes long observation gaps and marks the duration target reached; it can finish earlier when all projects are accepted.
+The current profile produces a Python-standard-library Compose deployment bundle and verifies actual Chromium interactions with the fresh staged installation. Extract the tar into a new directory and run docker compose up -d --build --wait. The included Dockerfile pins the Python base image by digest; Compose publishes only on loopback and persists SQLite in the state volume. New built-in campaigns require a Docker deployment receipt from the host packager before acceptance, including actual image ID and successful container restart. Runtime vulnerability assessment, publication, arbitrary runtime profiles and independent multi-model rerouting remain separate release gates; no successful 24-hour trial is claimed here. A settled or unused free-model reservation can resume safely, but an interrupted unknown request remains blocked. Existing per-job wall-time budget still applies. The campaign separately records observed controller time with separate active/building, packaging and waiting counters, excludes long observation gaps and marks the duration target reached; it can finish earlier when all projects are accepted.
 
 Do not start a qualification run until the actual deployment and selected free route have been validated, the candidate plans and fixtures approved, and the agreed remaining release gates resolved.
+
+## Native host deployment verifier
+
+Run the Forge host packager alongside the Compose stack (Python 3.12+ and Docker Compose required). Keep the operator credential in a protected file, and use a private persistent state directory. The coding worker has no access to this credential or Docker socket.
+
+```sh
+umask 077
+mkdir -p "$HOME/.forge-packager"
+docker compose exec -T controller cat /data/operator.token > "$HOME/.forge-packager/operator.token"
+python3 scripts/campaign-packager.py --url http://127.0.0.1:8090 \
+  --token-file "$HOME/.forge-packager/operator.token" --state-dir "$HOME/.forge-packager"
+```
+
+Run this process under the host service manager for unattended operation. The controller holds the project in deployment_pending after source verification. The packager retrieves the content-addressed bundle, verifies its digest and safe member paths, then builds and starts it under a deterministic isolated Compose project, with networking and published ports disabled. It requires health checks and an observed restart, removes only the test application's temporary containers and volume, and records the matching package digest and actual Docker image ID through the authenticated Forge API. Three unsuccessful deployment attempts block that project; other independent projects can proceed. The receipt is replay-safe and stored in the controller database. The application image is local to the Docker host; the portable deployment tar is available as a Forge artifact. No registry publication occurs.

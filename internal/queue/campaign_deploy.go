@@ -2,10 +2,13 @@ package queue
 
 import (
 	"archive/tar"
+	"context"
+	"encoding/json"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Deployment files are Forge-owned, never taken from the candidate repository.
@@ -101,4 +104,64 @@ func deploymentBundle(root string) ([]byte, error) {
 		return nil, err
 	}
 	return buffer.Bytes(), nil
+}
+
+// DeploymentReport is submitted by the separately authorized host packager.
+// The coding worker has neither the operator credential nor Docker access.
+type DeploymentReport struct {
+	PackageHash string `json:"package_hash"`
+	ImageID     string `json:"image_id,omitempty"`
+	Passed      bool   `json:"passed"`
+	Restarted   bool   `json:"restarted"`
+}
+
+func (s *Store) RecordDeployment(ctx context.Context, campaignID, projectID string, report DeploymentReport) error {
+	if len(report.PackageHash) != 64 || !commitSHA.MatchString(report.PackageHash) || (report.Passed && (!report.Restarted || !strings.HasPrefix(report.ImageID, "sha256:") || len(report.ImageID) != 71 || !commitSHA.MatchString(strings.TrimPrefix(report.ImageID, "sha256:")))) || (!report.Passed && (report.Restarted || report.ImageID != "")) {
+		return ErrInvalid
+	}
+	c, err := s.Campaign(ctx, campaignID)
+	if err != nil {
+		return err
+	}
+	if !c.Manifest.RequireDeployment {
+		return ErrConflict
+	}
+	body, err := json.Marshal(report)
+	if err != nil {
+		return err
+	}
+	for _, p := range c.Projects {
+		if p.ID != projectID {
+			continue
+		}
+		if p.PackageHash != report.PackageHash {
+			return ErrConflict
+		}
+		if p.Deployment != nil {
+			if *p.Deployment == report {
+				return nil
+			}
+			return ErrConflict
+		}
+		if p.State != "deployment_pending" {
+			return ErrConflict
+		}
+		message := ""
+		if !report.Passed {
+			message = "Docker deployment verification failed"
+		}
+		result, err := s.db.ExecContext(ctx, "UPDATE campaign_projects SET deployment_json=?,error=? WHERE campaign_id=? AND project_id=? AND package_hash=? AND deployment_json=''", string(body), message, campaignID, projectID, report.PackageHash)
+		if err != nil {
+			return err
+		}
+		rows, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if rows != 1 {
+			return ErrConflict
+		}
+		return nil
+	}
+	return ErrNotFound
 }

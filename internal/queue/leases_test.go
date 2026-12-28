@@ -131,7 +131,7 @@ func TestMigrationOneToSix(t *testing.T) {
 	}
 	defer store.Close()
 	var version int
-	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 6 {
+	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 7 {
 		t.Fatalf("schema version %d %v", version, err)
 	}
 	if _, err := store.RegisterWorker(ctx); err != nil {

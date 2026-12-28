@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func TestNativeCampaignPackagesAndTransitions(t *testing.T) {
 	}
 	defer store.Close()
 	model := "opencode/test-free"
-	m := queue.CampaignManifest{Name: "fixture-campaign", Approved: true}
+	m := queue.CampaignManifest{Name: "fixture-campaign", Approved: true, RequireDeployment: true}
 	for _, id := range []string{"first", "second"} {
 		dir, sha := testRepo(t)
 		repo, err := store.Register(ctx, queue.RegisterRequest{Source: dir, Ref: "refs/heads/main", Models: []string{model}})
@@ -86,6 +87,20 @@ func TestNativeCampaignPackagesAndTransitions(t *testing.T) {
 		}
 		if c.State == "completed" {
 			break
+		}
+		for _, p := range c.Projects {
+			if p.State == "deployment_pending" {
+				if p.ID == "first" && c.Projects[1].JobID != "" {
+					t.Fatal("second job admitted before first Docker receipt")
+				}
+				report := queue.DeploymentReport{PackageHash: p.PackageHash, ImageID: "sha256:" + strings.Repeat("a", 64), Passed: true, Restarted: true}
+				if err := store.RecordDeployment(ctx, c.ID, p.ID, report); err != nil {
+					t.Fatal(err)
+				}
+				if err := store.RecordDeployment(ctx, c.ID, p.ID, report); err != nil {
+					t.Fatal("deployment receipt replay failed:", err)
+				}
+			}
 		}
 		time.Sleep(100 * time.Millisecond)
 	}

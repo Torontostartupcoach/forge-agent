@@ -58,6 +58,16 @@ func Handler(store *queue.Store, token string) http.Handler {
 		respond(w, campaign, err)
 	})
 
+	mux.HandleFunc("POST /v1/campaigns/{id}/projects/{project}/deployment", func(w http.ResponseWriter, r *http.Request) {
+		var report queue.DeploymentReport
+		if err := Decode(r.Body, &report); err != nil {
+			respond(w, nil, err)
+			return
+		}
+		err := store.RecordDeployment(r.Context(), r.PathValue("id"), r.PathValue("project"), report)
+		respond(w, map[string]bool{"recorded": err == nil}, err)
+	})
+
 	mux.HandleFunc("POST /v1/repositories", func(w http.ResponseWriter, r *http.Request) {
 		var request queue.RegisterRequest
 		if err := Decode(r.Body, &request); err != nil {

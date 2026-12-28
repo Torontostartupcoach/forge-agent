@@ -49,7 +49,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 // Prepare creates six new local repositories and a manifest for explicit
 // operator approval. It never submits a model job.
 func Prepare(ctx context.Context, s *queue.Store, root, model string) (queue.CampaignManifest, error) {
-	m := queue.CampaignManifest{Name: "community-builds-v1", TargetSeconds: 86400}
+	m := queue.CampaignManifest{Name: "community-builds-v1", TargetSeconds: 86400, RequireDeployment: true}
 	canonical, err := filepath.Abs(root)
 	if err != nil {
 		return m, err
