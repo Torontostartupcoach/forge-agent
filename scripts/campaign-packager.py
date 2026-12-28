@@ -72,12 +72,21 @@ def verify(payload, digest, campaign_id, state):
             image = docker(["inspect", "--format", "{{.Image}}", container], root)
             if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
                 raise ValueError("invalid image identity")
+            # The published Docker port must reach the application. With
+            # networking disabled, inspect the listening socket inside the
+            # container instead of exposing it to the host for verification.
+            docker(["exec", container, "python3", "-I", "-c",
+                    "from pathlib import Path; rows=Path('/proc/net/tcp').read_text().splitlines()[1:]; "
+                    "assert any(r.split()[1]=='00000000:1F90' and r.split()[3]=='0A' for r in rows), 'app must bind 0.0.0.0:8080'; "
+                    "Path('/data/.forge-volume-check').write_text('forge-volume-check')"], root)
             before = docker(["inspect", "--format", "{{.State.StartedAt}}", container], root)
             docker(compose + ["restart", "app"], root)
             docker(compose + ["up", "-d", "--wait", "--wait-timeout", "90"], root)
             after = docker(["inspect", "--format", "{{.State.StartedAt}}", container], root)
             if before == after:
                 raise ValueError("restart not observed")
+            docker(["exec", container, "python3", "-I", "-c",
+                    "from pathlib import Path; assert Path('/data/.forge-volume-check').read_text()=='forge-volume-check'"], root)
             return {"package_hash": digest, "image_id": image, "passed": True, "restarted": True}
         finally:
             docker(compose + ["down", "--volumes", "--remove-orphans"], root)
